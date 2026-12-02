@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:5175',
     viewport: { width: 1440, height: 1000 },
-    reducedMotion: 'reduce',
+    contextOptions: { reducedMotion: 'reduce' },
     launchOptions: process.env.MF_CHROME_PATH ? { executablePath: process.env.MF_CHROME_PATH } : {},
   },
   webServer: [
