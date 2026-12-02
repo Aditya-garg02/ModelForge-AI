@@ -1,0 +1,17 @@
+/.venv/
+/data/
+/.env
+.env.local
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.tsbuildinfo
+node_modules/
+dist/
+playwright-report/
+test-results/
+*.log
+mlruns/
+mlartifacts/
+.DS_Store

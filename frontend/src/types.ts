@@ -1,0 +1,40 @@
+export type Scalar = string | number | boolean | null
+export type Column = { name: string; kind: 'number' | 'category'; missing: number; unique: number }
+export type Dataset = {
+  id: string; version_id: string; version: number; name: string; target: string | null; demo: boolean
+  source: string | null; created_at: string
+  profile: { rows: number; column_count: number; missing: number; duplicates: number; memory_bytes: number;
+    columns: Column[]; preview: Record<string, Scalar>[] }
+}
+export type Metric = Record<string, number | null>
+export type Candidate = { algorithm: string; validation?: number; cv?: number; train?: number;
+  cv_std?: number; baseline?: number | null; error?: string }
+export type Experiment = {
+  id: string; name: string; task: string; algorithm: string; demo: boolean; created_at: string; duration: number
+  dataset_version_id: string; metrics: Metric; schema: Record<string, Column['kind']>
+  supports_prediction: boolean; basis: string; primary_metric?: string; splits: Record<string, number>
+  leaderboard?: Candidate[]; detail: { labels?: string[]; confusion?: number[][]; points?: Record<string, number>[];
+    roc?: { x: number; y: number }[]; pr?: { x: number; y: number }[];
+    classification?: Record<string, Scalar>[]; groups?: { name: string; count: number }[] }
+  permutation?: { feature: string; importance: number }[]
+  classes?: string[]
+  learning_curve?: { rows: number; train: number; validation: number }[]
+  optimization?: { algorithm: string; score: number; params: Record<string, Scalar>; importance?: Metric }[]
+  config?: Record<string, Scalar>; logs?: string[]
+}
+export type Activity = { id: string; subject: string; action: string; time: string; demo: boolean }
+export type Overview = {
+  counts: Record<'datasets' | 'experiments' | 'models' | 'predictions' | 'jobs' | 'deployed', number>
+  history: Pick<Experiment, 'id' | 'name' | 'task' | 'metrics' | 'created_at' | 'demo'>[]
+  activity: Activity[]; duration: number
+}
+export type Job = { id: string; status: string; progress: number; logs: string[]; error: string | null;
+  experiment_id: string | null; created_at: string; started_at: string | null; finished_at: string | null }
+export type Account = { id: string; name: string; guest: boolean; email?: string; token?: string }
+export type Prediction = { id: string; prediction: Scalar | number[]; probabilities?: Record<string, number>;
+  explanation?: { feature: string; effect: number }[] }
+export type PredictionResult = { rows: Prediction[]; count: number; latency_ms: number }
+export type ModelVersion = { id: string; version: number; alias: string | null; experiment_id: string; task: string;
+  metrics: Metric; schema: Experiment['schema']; dataset: string; dataset_version: number; deployable: boolean;
+  limitation: string }
+export type RegisteredModel = { id: string; name: string; intended_use: string; demo: boolean; versions: ModelVersion[] }

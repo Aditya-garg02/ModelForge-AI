@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: modelforge-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    dockerCommand: sh /app/start-backend.sh
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: MF_DATABASE_URL
+        sync: false
+      - key: MF_CORS_ORIGINS
+        sync: false
+      - key: MF_PROFILE
+        value: demo
+      - key: MF_MAX_UPLOAD_MB
+        value: '3'
+      - key: MF_MAX_ROWS
+        value: '10000'
+      - key: MF_MAX_JOBS
+        value: '2'

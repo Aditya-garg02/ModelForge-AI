@@ -1,0 +1,79 @@
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text, update
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
+
+from .config import settings
+from .db import SessionLocal
+from .models import Job, utcnow
+from .routes import accounts, data, experiments, models
+from .services import seed_demo
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_):
+    if not settings().broker_url:
+        with SessionLocal.begin() as db:
+            db.execute(update(Job).where(Job.status.in_(["queued", "running"])).values(
+                status="failed", finished_at=utcnow(),
+                error="The service restarted before this job finished. Retry to submit it again."
+            ))
+    if settings().seed_demo:
+        await run_in_threadpool(seed_demo)
+    yield
+
+
+class BodyLimit:
+    def __init__(self, app, limit):
+        self.app, self.limit = app, limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] not in {"POST", "PUT", "PATCH"}:
+            return await self.app(scope, receive, send)
+        headers = dict(scope["headers"])
+        length = headers.get(b"content-length", b"")
+        if length.isdigit() and int(length) > self.limit:
+            return await JSONResponse({"detail": "Request body exceeds the configured limit."}, 413)(scope, receive, send)
+        count = 0
+
+        async def limited_receive():
+            nonlocal count
+            message = await receive()
+            count += len(message.get("body", b""))
+            if count > self.limit:
+                raise HTTPException(413, "Request body exceeds the configured limit.")
+            return message
+
+        await self.app(scope, limited_receive, send)
+
+
+app = FastAPI(title="ModelForge AI", version="0.1.0", lifespan=lifespan,
+              docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url="/api/redoc")
+app.add_middleware(BodyLimit, limit=settings().max_upload_mb * 1024 * 1024 + 65536)
+app.add_middleware(CORSMiddleware, allow_origins=[origin.strip() for origin in settings().cors_origins.split(",")],
+                   allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+                   allow_headers=["Authorization", "Content-Type", "X-API-Key"])
+
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request: Request, error: SQLAlchemyError):
+    logger.error("Database request failed at %s", request.url.path, exc_info=error)
+    return JSONResponse({"detail": "The datastore could not complete the request."}, 503)
+
+
+@app.get("/api/health")
+def health():
+    with SessionLocal() as db:
+        db.execute(text("SELECT 1"))
+    return {"status": "operational", "database": "connected", "profile": settings().profile}
+
+
+for routes in (accounts, data, experiments, models):
+    app.include_router(routes.router, prefix="/api")

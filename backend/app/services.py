@@ -1,0 +1,193 @@
+import logging
+from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
+from io import BytesIO
+from threading import Lock
+from time import monotonic
+
+import joblib
+from sqlalchemy import func, select, update
+
+from datasets.catalog import sample
+from ml_engine.data import clean, decode, encode, load_frame, numeric_columns, profile
+from ml_engine.estimators import ALGORITHMS
+from ml_engine.training import Cancelled, train
+
+from .auth import DEMO_ID
+from .config import settings
+from .db import SessionLocal
+from .models import (
+    Activity, Dataset, DatasetVersion, Experiment, ExperimentMetric, Job, Model, ModelVersion, Workspace, utcnow,
+)
+from .schemas import TrainingConfig
+
+log = logging.getLogger(__name__)
+queue = ThreadPoolExecutor(max_workers=1, thread_name_prefix="training")
+submission_lock = Lock()
+
+
+def enqueue(job_id):
+    if settings().broker_url:
+        from mlops.worker import execute
+
+        execute.apply_async(args=[job_id], retry=False)
+    else:
+        queue.submit(run_job, job_id)
+
+
+def activity(db, workspace_id, action, subject):
+    db.add(Activity(workspace_id=workspace_id, action=action, subject=subject[:160]))
+
+
+def dataset_from_bytes(db, owner_id, filename, data, source=None, dataset=None):
+    config = settings()
+    frame = load_frame(filename, data, config.max_rows, config.max_columns)
+    encoded = encode(frame)
+    if len(encoded) > config.max_upload_mb * 5 * 1024 * 1024:
+        raise ValueError("The normalized dataset exceeds the storage budget.")
+    if dataset is None:
+        dataset = Dataset(workspace_id=owner_id, name=filename.rsplit(".", 1)[0][:160] or "Dataset",
+                          target="target" if source else None, source=source)
+        db.add(dataset)
+        db.flush()
+    last = db.scalar(select(DatasetVersion.version).where(DatasetVersion.dataset_id == dataset.id)
+                     .order_by(DatasetVersion.version.desc()).limit(1)) or 0
+    version = DatasetVersion(dataset_id=dataset.id, version=last + 1, data=encoded, profile=profile(frame))
+    db.add(version)
+    db.flush()
+    activity(db, owner_id, "dataset.added", dataset.name)
+    return dataset, version
+
+
+def stage(job_id, percent, message):
+    with SessionLocal.begin() as db:
+        job = db.get(Job, job_id)
+        job.progress, job.log = percent, [*job.log, message]
+
+
+def cancelled(job_id):
+    with SessionLocal() as db:
+        return bool(db.scalar(select(Job.cancel_requested).where(Job.id == job_id)))
+
+
+def expire_interrupted_jobs(db):
+    if not settings().broker_url:
+        return
+    now = utcnow()
+    updated = db.execute(update(Job).where(
+        ((Job.status == "running") & (func.coalesce(Job.started_at, Job.created_at) < now - timedelta(minutes=5)))
+        | ((Job.status == "queued") & (Job.created_at < now - timedelta(hours=1)))
+    ).values(status="failed", finished_at=now, error="The worker stopped reporting. Retry the job to continue.")
+        .execution_options(synchronize_session=False))
+    if updated.rowcount:
+        db.commit()
+
+
+def run_job(job_id, mirror_tracking=True):
+    started = monotonic()
+    try:
+        with SessionLocal.begin() as db:
+            claimed = db.execute(update(Job).where(Job.id == job_id, Job.status == "queued")
+                                 .values(status="running", started_at=utcnow()))
+            if not claimed.rowcount:
+                return
+            job = db.get(Job, job_id)
+            if job.cancel_requested:
+                raise Cancelled()
+            config = TrainingConfig.model_validate(job.config)
+            version = db.get(DatasetVersion, job.dataset_version_id)
+            frame = decode(version.data)
+            owner = job.workspace_id
+            del version
+        fitted, result = train(frame, config, lambda p, m: stage(job_id, p, m), lambda: cancelled(job_id))
+        result.setdefault("all_schema", {name: "number" if name in numeric_columns(frame) else "category"
+                                         for name in frame if name != config.target})
+        artifact = BytesIO()
+        joblib.dump(fitted, artifact, compress=3)
+        if artifact.tell() > 24 * 1024 * 1024:
+            raise ValueError("The model exceeds the 24 MiB artifact budget.")
+        with SessionLocal.begin() as db:
+            completed = db.execute(update(Job).where(Job.id == job_id, Job.status == "running",
+                                   Job.cancel_requested.is_(False)).values(status="completed", finished_at=utcnow()))
+            if not completed.rowcount:
+                raise Cancelled()
+            job = db.get(Job, job_id)
+            exp = Experiment(workspace_id=owner, job_id=job_id, dataset_version_id=job.dataset_version_id,
+                             algorithm=result["algorithm"], task=config.task, duration=monotonic() - started,
+                             result=clean(result), artifact=artifact.getvalue())
+            db.add(exp)
+            db.flush()
+            db.add_all([ExperimentMetric(experiment_id=exp.id, name=name, value=value)
+                        for name, value in result["metrics"].items() if value is not None])
+            job.progress = 100
+            job.log = [*job.log, "Model artifact and evaluation saved."]
+            activity(db, owner, "training.completed", ALGORITHMS[config.task][exp.algorithm][0])
+        if mirror_tracking and settings().mlflow_uri:
+            from mlops.tracking import log_experiment
+            try:
+                log_experiment(settings().mlflow_uri, exp, config, artifact.getvalue())
+            except Exception:
+                log.exception("Optional MLflow tracking failed for experiment %s", exp.id)
+                stage(job_id, 100, "The workspace saved the experiment. MLflow synchronization failed.")
+    except Exception as exc:
+        if isinstance(exc, Cancelled):
+            status, message = "cancelled", "Training cancelled."
+        elif isinstance(exc, ValueError):
+            status, message = "failed", str(exc)[:500]
+        else:
+            log.exception("Training failed for job %s", job_id)
+            status, message = "failed", "Unexpected training error. Review server logs for details."
+        with SessionLocal.begin() as db:
+            job = db.get(Job, job_id)
+            if job.status in {"queued", "running"}:
+                job.status, job.error, job.log = status, message, [*job.log, message]
+                job.finished_at = utcnow()
+                activity(db, job.workspace_id, f"training.{status}", "Training job")
+
+
+def load_model(exp):
+    return joblib.load(BytesIO(exp.artifact))
+
+
+def seed_demo():
+    with SessionLocal.begin() as db:
+        demo = db.get(Workspace, DEMO_ID)
+        if demo is None:
+            db.add(Workspace(id=DEMO_ID, name="ModelForge examples", is_demo=True))
+            db.flush()
+        versions = {}
+        for key in ("iris", "wine", "breast-cancer", "diabetes"):
+            dataset = db.scalar(select(Dataset).where(Dataset.workspace_id == DEMO_ID, Dataset.source == key))
+            if dataset is None:
+                name, _, _, raw = sample(key)
+                _, version = dataset_from_bytes(db, DEMO_ID, f"{name}.csv", raw, source=key)
+            else:
+                version = db.scalar(select(DatasetVersion).where(DatasetVersion.dataset_id == dataset.id))
+            versions[key] = version.id
+        jobs = []
+        for key, task, algorithm in [
+            ("iris", "classification", "logistic"), ("wine", "classification", "random_forest"),
+            ("breast-cancer", "classification", "tree"), ("iris", "classification", "svm"),
+            ("diabetes", "regression", "ridge"),
+        ]:
+            params = TrainingConfig(dataset_version_id=versions[key], task=task, algorithm=algorithm, target="target")
+            match = next((job for job in db.scalars(select(Job).where(
+                Job.workspace_id == DEMO_ID, Job.dataset_version_id == versions[key]
+            )) if job.config.get("algorithm") == algorithm and job.status == "completed"), None)
+            if match is None:
+                job = Job(workspace_id=DEMO_ID, dataset_version_id=versions[key], config=params.model_dump())
+                db.add(job)
+                db.flush()
+                jobs.append(job.id)
+    for job_id in jobs:
+        run_job(job_id, mirror_tracking=False)
+    with SessionLocal.begin() as db:
+        if not db.scalar(select(Model.id).where(Model.workspace_id == DEMO_ID).limit(1)):
+            experiment = db.scalar(select(Experiment).where(Experiment.workspace_id == DEMO_ID,
+                                                            Experiment.algorithm == "logistic"))
+            if experiment:
+                model = Model(workspace_id=DEMO_ID, name="Iris Species Classifier",
+                              intended_use="Identify iris species from four botanical measurements for education.")
+                db.add(model)
+                db.flush()
+                db.add(ModelVersion(model_id=model.id, experiment_id=experiment.id, version=1, alias="champion"))
