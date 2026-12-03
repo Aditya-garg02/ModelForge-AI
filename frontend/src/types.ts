@@ -15,6 +15,9 @@ export type Experiment = {
   supports_prediction: boolean; basis: string; primary_metric?: string; splits: Record<string, number>
   leaderboard?: Candidate[]; detail: { labels?: string[]; confusion?: number[][]; points?: Record<string, number>[];
     roc?: { x: number; y: number }[]; pr?: { x: number; y: number }[];
+    positive_class?: string;
+    probability_curves?: { label: string; roc_auc: number; average_precision: number;
+      roc: { x: number; y: number }[]; pr: { x: number; y: number }[] }[];
     classification?: Record<string, Scalar>[]; groups?: { name: string; count: number }[] }
   permutation?: { feature: string; importance: number }[]
   classes?: string[]

@@ -68,7 +68,8 @@ export function TrainingPage({ kind }: { kind: Kind }) {
     delete base.interaction_pairs
     const interactionPairs = pairs.trim() ? pairs.trim().split('\n').map((row) => row.split(',').map((item) => item.trim())) :
       values.interaction_pairs || []
-    return { ...base, interaction_pairs: interactionPairs, task, dataset_version_id: dataset,
+    return { ...base, smote: task === 'classification' && Boolean(values.smote),
+      interaction_pairs: interactionPairs, task, dataset_version_id: dataset,
       target: supervised ? selectedTarget || null : null,
       algorithm: isAuto || isPreview ? null : algorithm || null, mode: isAuto ? mode : 'manual',
       primary_metric: metric || null, params: isAuto ? {} : hyper, search: isTuning ? search : 'none',
@@ -183,6 +184,10 @@ export function TrainingPage({ kind }: { kind: Kind }) {
             onChange={(event) => field('drop_duplicates', event.target.checked)}/>Remove exact duplicate rows</label>
           {selectedAlgorithm?.class_weight && <label className="check mt-3"><input type="checkbox" checked={Boolean(values.class_weight)}
             onChange={(event) => field('class_weight', event.target.checked)}/>Balance class weights</label>}
+          {task === 'classification' && <label className="check mt-3">
+            <input type="checkbox" checked={Boolean(values.smote)} onChange={(event) => field('smote', event.target.checked)}/>
+            Apply SMOTE in training folds (numeric features only)
+          </label>}
         </details>
         {!isPreview && <details><summary>Reproducibility and data splits</summary>
           <div className="form-grid mt-3">{number('seed', 'Random seed', 42, 0, 2147483647)}

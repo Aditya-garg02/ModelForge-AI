@@ -2,6 +2,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import settings
@@ -11,10 +12,16 @@ class Base(DeclarativeBase):
     pass
 
 
-def make_engine(raw_url: str):
+def make_engine(raw_url: str, require_postgres_tls=False):
     if raw_url.startswith(("postgres://", "postgresql://")):
         raw_url = "postgresql+psycopg://" + raw_url.split("://", 1)[1]
-    url = make_url(raw_url)
+    try:
+        url = make_url(raw_url)
+    except (ArgumentError, ValueError, TypeError):
+        raise ValueError("MF_DATABASE_URL must be a valid database connection URL.") from None
+    if require_postgres_tls and (url.get_backend_name() != "postgresql"
+                                 or url.query.get("sslmode") not in ("require", "verify-ca", "verify-full")):
+        raise ValueError("This profile needs PostgreSQL with TLS enabled through sslmode.")
     sqlite = url.get_backend_name() == "sqlite"
     if sqlite and url.database and url.database != ":memory:":
         Path(url.database).resolve().parent.mkdir(parents=True, exist_ok=True)
@@ -30,7 +37,7 @@ def make_engine(raw_url: str):
     return engine
 
 
-engine = make_engine(settings().database_url)
+engine = make_engine(settings().database_url, settings().require_postgres_tls)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 
 

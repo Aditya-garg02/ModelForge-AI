@@ -11,7 +11,7 @@ from sqlalchemy import func, select, update
 from datasets.catalog import sample
 from ml_engine.data import clean, decode, encode, load_frame, numeric_columns, profile
 from ml_engine.estimators import ALGORITHMS
-from ml_engine.training import Cancelled, train
+from ml_engine.training import Cancelled, TrainingBudgetExceeded, train
 
 from .auth import DEMO_ID
 from .config import settings
@@ -45,6 +45,10 @@ def dataset_from_bytes(db, owner_id, filename, data, source=None, dataset=None):
     encoded = encode(frame)
     if len(encoded) > config.max_upload_mb * 5 * 1024 * 1024:
         raise ValueError("The normalized dataset exceeds the storage budget.")
+    stored_bytes = db.scalar(select(func.coalesce(func.sum(func.length(DatasetVersion.data)), 0))
+                             .join(Dataset).where(Dataset.workspace_id == owner_id))
+    if stored_bytes + len(encoded) > config.max_dataset_storage_mb * 1024 * 1024:
+        raise ValueError("The workspace has reached its dataset storage budget.")
     if dataset is None:
         dataset = Dataset(workspace_id=owner_id, name=filename.rsplit(".", 1)[0][:160] or "Dataset",
                           target="target" if source else None, source=source)
@@ -125,14 +129,14 @@ def run_job(job_id, mirror_tracking=True):
         if mirror_tracking and settings().mlflow_uri:
             from mlops.tracking import log_experiment
             try:
-                log_experiment(settings().mlflow_uri, exp, config, artifact.getvalue())
+                log_experiment(settings().mlflow_uri, exp, config, artifact.getvalue(), job.log)
             except Exception:
                 log.exception("Optional MLflow tracking failed for experiment %s", exp.id)
                 stage(job_id, 100, "The workspace saved the experiment. MLflow synchronization failed.")
     except Exception as exc:
         if isinstance(exc, Cancelled):
             status, message = "cancelled", "Training cancelled."
-        elif isinstance(exc, ValueError):
+        elif isinstance(exc, (ValueError, TrainingBudgetExceeded)):
             status, message = "failed", str(exc)[:500]
         else:
             log.exception("Training failed for job %s", job_id)

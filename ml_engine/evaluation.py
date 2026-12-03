@@ -1,14 +1,53 @@
 import numpy as np
 from sklearn import metrics
-from sklearn.preprocessing import label_binarize
 
 from .data import clean
 
 
-def supervised(task, pipeline, x, y):
+def binary_curves(truth, probabilities):
+    fpr, tpr, _ = metrics.roc_curve(truth, probabilities, drop_intermediate=True)
+    precision, recall, _ = metrics.precision_recall_curve(truth, probabilities)
+    output = {}
+    for key, horizontal, vertical in [("roc", fpr, tpr), ("pr", recall, precision)]:
+        positions = np.linspace(0, len(horizontal) - 1, min(150, len(horizontal)), dtype=int)
+        output[key] = [{"x": horizontal[index], "y": vertical[index]} for index in positions]
+    return output
+
+
+def probability_evaluation(pipeline, x, y, include_curves):
+    probabilities = pipeline.predict_proba(x)
+    classes = pipeline.classes_
+    evaluated = []
+    targets = [1] if len(classes) == 2 else range(len(classes))
+    for index in targets:
+        label = classes[index]
+        truth = np.asarray(y) == label
+        if np.all(truth) or not np.any(truth):
+            continue
+        scores = probabilities[:, index]
+        item = {"label": label, "roc_auc": metrics.roc_auc_score(truth, scores),
+                "average_precision": metrics.average_precision_score(truth, scores)}
+        if include_curves:
+            item.update(binary_curves(truth, scores))
+        evaluated.append(item)
+    # Keep aggregate comparisons consistent when a split omits any class.
+    aggregate = {}
+    if len(evaluated) == len(targets):
+        aggregate = {"roc_auc": np.mean([item["roc_auc"] for item in evaluated]),
+                     "pr_auc": np.mean([item["average_precision"] for item in evaluated])}
+    detail = {}
+    if include_curves and evaluated:
+        if len(classes) == 2:
+            detail = {"positive_class": classes[1], **{key: evaluated[0][key] for key in ("roc", "pr")}}
+        else:
+            detail = {"probability_curves": evaluated}
+    return aggregate, detail
+
+
+def supervised(task, pipeline, x, y, *, include_curves=True):
     predicted = pipeline.predict(x)
     if task == "regression":
-        score = metrics.r2_score(y, predicted)
+        score = metrics.r2_score(y, predicted, force_finite=False) if np.ptp(y) != 0 else None
         transformed_width = pipeline[:-1].transform(x.iloc[:1]).shape[1]
         final = pipeline[-1]
         if hasattr(final, "steps") and hasattr(final[0], "n_output_features_"):
@@ -17,19 +56,19 @@ def supervised(task, pipeline, x, y):
             "mae": metrics.mean_absolute_error(y, predicted), "mse": metrics.mean_squared_error(y, predicted),
             "rmse": metrics.root_mean_squared_error(y, predicted), "r2": score,
         }
-        if len(x) > transformed_width + 1:
+        if score is not None and len(x) > transformed_width + 1:
             result["adjusted_r2"] = 1 - (1 - score) * (len(x) - 1) / (len(x) - transformed_width - 1)
         return clean(result), clean({
             "points": [{"actual": a, "predicted": p, "residual": a - p} for a, p in zip(y[:300], predicted[:300])]
         })
+    labels = sorted(set(getattr(pipeline, "classes_", ())) | set(y) | set(predicted))
     result = {
         "accuracy": metrics.accuracy_score(y, predicted), "balanced_accuracy": metrics.balanced_accuracy_score(y, predicted),
-        "f1_macro": metrics.f1_score(y, predicted, average="macro", zero_division=0),
-        "f1_weighted": metrics.f1_score(y, predicted, average="weighted", zero_division=0),
-        "precision": metrics.precision_score(y, predicted, average="macro", zero_division=0),
-        "recall": metrics.recall_score(y, predicted, average="macro", zero_division=0),
+        "f1_macro": metrics.f1_score(y, predicted, labels=labels, average="macro", zero_division=0),
+        "f1_weighted": metrics.f1_score(y, predicted, labels=labels, average="weighted", zero_division=0),
+        "precision": metrics.precision_score(y, predicted, labels=labels, average="macro", zero_division=0),
+        "recall": metrics.recall_score(y, predicted, labels=labels, average="macro", zero_division=0),
     }
-    labels = sorted(set(y) | set(predicted))
     detail = {
         "labels": labels,
         "confusion": metrics.confusion_matrix(y, predicted, labels=labels),
@@ -37,23 +76,10 @@ def supervised(task, pipeline, x, y):
                            for label, p, r, f, n in zip(labels, *metrics.precision_recall_fscore_support(
                                y, predicted, labels=labels, zero_division=0))],
     }
-    if hasattr(pipeline, "predict_proba") and set(y) == set(pipeline.classes_):
-        proba = pipeline.predict_proba(x)
-        classes = pipeline.classes_
-        if len(classes) == 2:
-            binary = np.asarray(y) == classes[1]
-            positive = proba[:, 1]
-            result["roc_auc"] = metrics.roc_auc_score(binary, positive)
-            result["pr_auc"] = metrics.average_precision_score(binary, positive)
-            fpr, tpr, _ = metrics.roc_curve(binary, positive, drop_intermediate=True)
-            prec, recall, _ = metrics.precision_recall_curve(binary, positive)
-            detail["positive_class"] = classes[1]
-            for key, left, right in [("roc", fpr, tpr), ("pr", recall, prec)]:
-                sampled = np.linspace(0, len(left) - 1, min(150, len(left)), dtype=int)
-                detail[key] = [{"x": left[i], "y": right[i]} for i in sampled]
-        else:
-            result["roc_auc"] = metrics.roc_auc_score(y, proba, labels=classes, multi_class="ovr", average="macro")
-            result["pr_auc"] = metrics.average_precision_score(label_binarize(y, classes=classes), proba, average="macro")
+    if hasattr(pipeline, "predict_proba") and set(y) <= set(pipeline.classes_):
+        scores, curves = probability_evaluation(pipeline, x, y, include_curves)
+        result.update(scores)
+        detail.update(curves)
     return clean(result), clean(detail)
 
 
@@ -63,7 +89,11 @@ def unsupervised(task, code, pipeline, x, transformed, seed):
         embedding = model.embedding_ if code == "tsne" else model.transform(transformed)
         result = {"explained_variance": model.explained_variance_ratio_.sum()} if code == "pca" else {}
         return clean(result), clean({"points": [{"x": row[0], "y": row[1]} for row in embedding[:300]]})
-    labels = model.labels_ if hasattr(model, "labels_") else pipeline.predict(x)
+    if code == "lof":
+        # LOF novelty prediction is for new samples. The fitted observations have their own scores.
+        labels = np.where(model.negative_outlier_factor_ < model.offset_, -1, 1)
+    else:
+        labels = model.labels_ if hasattr(model, "labels_") else pipeline.predict(x)
     unique, counts = np.unique(labels, return_counts=True)
     result = {"outliers": int(np.sum(labels == -1))} if task == "anomaly" else {}
     inliers = labels != -1

@@ -12,6 +12,24 @@ from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder, R
 from .data import numeric_columns
 
 
+class TrainingSMOTE(BaseEstimator):
+    """Resample only the current fit partition, using neighbors that exist in that partition."""
+
+    def __init__(self, seed):
+        self.seed = seed
+
+    def fit_resample(self, matrix, y):
+        from imblearn.over_sampling import SMOTE
+
+        _, counts = np.unique(y, return_counts=True)
+        if len(counts) < 2 or counts.min() < 2:
+            raise ValueError("SMOTE needs at least two observations per class in every training fold.")
+        if len(counts) * counts.max() > min(20_000, len(y) * 3):
+            raise ValueError("SMOTE would exceed the resampling budget. Use class weights or reduce class imbalance.")
+        sampler = SMOTE(k_neighbors=min(5, int(counts.min()) - 1), random_state=self.seed)
+        return sampler.fit_resample(matrix, y)
+
+
 class FeatureRecipes(BaseEstimator, TransformerMixin):
     def __init__(self, drop=(), logged=(), pairs=()):
         self.drop = drop
@@ -95,6 +113,8 @@ def pipeline_for(frame, config, model=None):
     engineered = recipes.transform(frame.iloc[:0])
     numeric = numeric_columns(engineered)
     nominal = [name for name in engineered if name not in numeric]
+    if config.smote and (config.task != "classification" or nominal):
+        raise ValueError("SMOTE requires classification with numeric features. Drop categorical features or disable SMOTE.")
     nominal_count = sum(min(32, frame[name].nunique()) for name in nominal)
     if len(numeric) + nominal_count > 640 and config.encoding == "onehot":
         raise ValueError("Use ordinal encoding or remove high-cardinality columns before training.")
@@ -118,6 +138,10 @@ def pipeline_for(frame, config, model=None):
             raise ValueError("This feature selector requires a supervised task.")
         steps.append(("select", AdaptiveSelector(config.selector, config.select_k, config.task, config.seed)))
     if model is not None:
+        if config.smote:
+            from imblearn.pipeline import Pipeline as ResamplingPipeline
+
+            return ResamplingPipeline([*steps, ("smote", TrainingSMOTE(config.seed)), ("model", model)])
         steps.append(("model", model))
     return Pipeline(steps)
 

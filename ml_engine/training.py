@@ -2,8 +2,10 @@ from collections.abc import Callable
 from time import monotonic
 
 import numpy as np
+from sklearn import config_context
 from sklearn.inspection import permutation_importance
-from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, StratifiedKFold, train_test_split
+from sklearn.metrics import get_scorer
+from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, StratifiedKFold, cross_val_score, train_test_split
 from threadpoolctl import threadpool_limits
 
 from .data import clean, numeric_columns
@@ -22,6 +24,10 @@ class Cancelled(Exception):
     pass
 
 
+class TrainingBudgetExceeded(RuntimeError):
+    pass
+
+
 def metric_value(metrics, metric):
     value = metrics.get(metric)
     if value is None:
@@ -31,9 +37,7 @@ def metric_value(metrics, metric):
 
 def sample_learning_curve(learner, features, labels, validation_x, validation_y, scorer, seed):
     from sklearn.base import clone
-    from sklearn.metrics import get_scorer
 
-    scores = get_scorer(scorer)
     stratify = labels if hasattr(learner[-1], "predict_proba") else None
     curve = []
     for ratio in (.4, .7, 1.0):
@@ -45,8 +49,8 @@ def sample_learning_curve(learner, features, labels, validation_x, validation_y,
                 fitted = clone(learner).fit(subset_x, subset_y)
             else:
                 subset_x, subset_y, fitted = features, labels, learner
-            curve.append({"rows": len(subset_x), "train": scores(fitted, subset_x, subset_y),
-                          "validation": scores(fitted, validation_x, validation_y)})
+            curve.append({"rows": len(subset_x), "train": scorer(fitted, subset_x, subset_y),
+                          "validation": scorer(fitted, validation_x, validation_y)})
         except ValueError:
             # A reduced subset can be too small for an estimator or a particular scoring metric.
             continue
@@ -93,8 +97,6 @@ def optimize(config, code, base, frame, labels, cv, scorer, deadline, checkpoint
         return {key.split("__")[-1]: value for key, value in optimizer.best_params_.items()}, clean(log)
 
     import optuna
-    from sklearn.model_selection import cross_val_score
-
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=config.seed))
 
     def objective(trial):
@@ -127,7 +129,7 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         if cancel():
             raise Cancelled()
         if monotonic() > deadline:
-            raise ValueError("The job exceeded its time budget between training stages.")
+            raise TrainingBudgetExceeded("The job exceeded its time budget between estimator calls.")
 
     def report(percent, message):
         checkpoint()
@@ -157,7 +159,7 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
                        if name not in config.drop_columns or any(name in pair for pair in config.interaction_pairs)}
     codes = candidates(config)
 
-    with threadpool_limits(limits=1):
+    with threadpool_limits(limits=1), config_context(working_memory=48):
         if not supervised_task:
             if len(frame) > 5000:
                 raise ValueError("Unsupervised jobs are limited to 5,000 rows.")
@@ -198,7 +200,14 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         primary = config.primary_metric or METRICS[config.task][0]
         if primary not in METRICS[config.task]:
             raise ValueError("Select a metric available for this task.")
-        scorer = SCORERS.get(primary, primary)
+        score_metric = get_scorer(SCORERS.get(primary, primary))
+        if config.task == "classification" and primary == "roc_auc" and set(val_y) != set(labels):
+            raise ValueError("ROC AUC selection needs every class in the validation split. Use stratification or more data.")
+
+        def scorer(estimator, x, y):
+            checkpoint()
+            return score_metric(estimator, x, y)
+
         report(10, f"Split {len(features)} rows into train, validation, and held-out test sets.")
         leaderboard = []
         options = {}
@@ -206,8 +215,11 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         for index, code in enumerate(codes):
             report(15 + int(58 * index / len(codes)), f"Evaluating {ALGORITHMS[config.task][code][0]}.")
             try:
-                if code == "polynomial" and (features.shape[1] > 12 or len(numeric) != features.shape[1]):
-                    raise ValueError("Polynomial regression supports up to 12 numeric input features.")
+                if code == "polynomial":
+                    remaining = set(features.columns) - set(config.drop_columns)
+                    width = len(remaining) + len(config.interaction_pairs)
+                    if width > 12 or not remaining <= set(numeric):
+                        raise ValueError("Polynomial regression supports up to 12 numeric features including interactions.")
                 if code in {"svm", "svr", "knn"} and len(features) > 5000:
                     raise ValueError("This estimator supports up to 5,000 rows.")
                 if config.search_space and len(codes) > 1:
@@ -219,17 +231,16 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
                     if config.search == "none":
                         config = config.model_copy(update={"search": "optuna"})
                     base.fit(fit_x, fit_y)
-                    baseline, _ = supervised(config.task, base, val_x, val_y)
+                    baseline, _ = supervised(config.task, base, val_x, val_y, include_curves=False)
                     baseline_score = metric_value(baseline, primary)
                     tuned, history = optimize(config, code, base, fit_x, fit_y, cv, scorer, deadline, checkpoint)
                     optimization.extend({"algorithm": code, **trial} for trial in history)
                 params = config.params | tuned
                 pipeline = pipeline_for(fit_x, config, build(config, code, params))
-                from sklearn.model_selection import cross_val_score
                 scores = cross_val_score(pipeline, fit_x, fit_y, scoring=scorer, cv=cv, error_score="raise")
                 pipeline.fit(fit_x, fit_y)
-                validation, _ = supervised(config.task, pipeline, val_x, val_y)
-                training, _ = supervised(config.task, pipeline, fit_x, fit_y)
+                validation, _ = supervised(config.task, pipeline, val_x, val_y, include_curves=False)
+                training, _ = supervised(config.task, pipeline, fit_x, fit_y, include_curves=False)
                 options[code] = (metric_value(validation, primary), params, pipeline)
                 direction = -1 if primary in LOWER_IS_BETTER else 1
                 leaderboard.append({

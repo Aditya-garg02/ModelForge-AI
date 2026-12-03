@@ -14,9 +14,19 @@ services:
         sync: false
       - key: MF_PROFILE
         value: demo
+      - key: MF_REQUIRE_POSTGRES_TLS
+        value: 'true'
       - key: MF_MAX_UPLOAD_MB
         value: '3'
       - key: MF_MAX_ROWS
         value: '10000'
       - key: MF_MAX_JOBS
         value: '2'
+      - key: MF_MAX_COLUMNS
+        value: '50'
+      - key: MF_MAX_DATASET_STORAGE_MB
+        value: '16'
+      - key: MF_MAX_PREDICTION_ROWS_PER_MINUTE
+        value: '1000'
+      - key: MF_MAX_ACTIVE_REQUESTS
+        value: '16'

@@ -14,8 +14,10 @@ from ml_engine.data import clean, decode, load_frame
 from ..auth import DEMO_ID, digest, rate_limit, workspace
 from ..db import get_db
 from ..inference import predict
+from ..config import settings
 from ..models import (
-    ApiKey, Dataset, DatasetVersion, Deployment, Experiment, Model, ModelVersion, MonitoringEvent, Prediction, Workspace,
+    ApiKey, Dataset, DatasetVersion, Deployment, Experiment, Model, ModelVersion, MonitoringEvent, Prediction,
+    SessionToken, Workspace, utcnow,
 )
 from ..schemas import AliasUpdate, BatchFeatures, Features, LabelInput, NameInput, RegisterModel
 from ..services import activity
@@ -116,6 +118,7 @@ def artifact(exp_id: str, space: Workspace = Depends(workspace), db: Session = D
 
 def infer(db, space_id, exp, rows, explain=False, deployment=None):
     rate_limit(("prediction", space_id), 90)
+    rate_limit(("prediction-rows", space_id), settings().max_prediction_rows_per_minute, weight=len(rows))
     try:
         result = predict(db, space_id, exp, rows, explain, deployment)
     except (ValueError, OverflowError) as exc:
@@ -223,6 +226,11 @@ def deployed(identifier, key, db):
     api_key = db.scalar(select(ApiKey).where(ApiKey.digest == digest(key))) if key and len(key) <= 128 else None
     if api_key is None:
         raise HTTPException(401, "A valid X-API-Key is required.")
+    owner = db.get(Workspace, api_key.workspace_id)
+    if owner.user_id is None and not db.scalar(select(SessionToken.id).where(
+        SessionToken.workspace_id == owner.id, SessionToken.expires_at > utcnow()
+    ).limit(1)):
+        raise HTTPException(401, "The guest workspace session has expired.")
     rate_limit(("deployment", api_key.id), 60)
     record = db.scalar(select(Deployment).where(Deployment.id == identifier,
                        Deployment.workspace_id == api_key.workspace_id, Deployment.active.is_(True)))

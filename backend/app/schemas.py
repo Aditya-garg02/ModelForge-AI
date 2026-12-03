@@ -32,6 +32,7 @@ class TrainingConfig(BaseModel):
     selector: Literal["none", "kbest", "mutual_information", "rfe", "pca", "correlation"] = "none"
     select_k: int = Field(5, ge=1, le=50)
     class_weight: bool = False
+    smote: bool = False
     params: dict[str, Parameter] = Field(default_factory=dict, max_length=12)
     search: Literal["none", "grid", "random", "optuna"] = "none"
     search_space: dict[str, list[Parameter]] = Field(default_factory=dict, max_length=6)
@@ -83,4 +84,5 @@ class NameInput(BaseModel):
 
 
 class LabelInput(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
     label: StrictStr | StrictFloat | StrictInt

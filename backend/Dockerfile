@@ -12,6 +12,11 @@ COPY ml_engine ml_engine
 COPY mlops mlops
 COPY datasets datasets
 COPY infrastructure/start-backend.sh /app/start-backend.sh
+RUN mkdir /app/seed \
+    && export MF_DATABASE_URL=sqlite:////app/seed/demo.db \
+    && python -m alembic upgrade head \
+    && python -m backend.app.demo_bundle
+ENV MF_DEMO_BUNDLE=/app/seed/demo.db
 USER modelforge
 EXPOSE 8000
 CMD ["sh", "/app/start-backend.sh"]

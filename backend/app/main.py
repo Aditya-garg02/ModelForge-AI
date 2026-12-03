@@ -1,7 +1,9 @@
+import json
 import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text, update
@@ -26,7 +28,12 @@ async def lifespan(_):
                 error="The service restarted before this job finished. Retry to submit it again."
             ))
     if settings().seed_demo:
-        await run_in_threadpool(seed_demo)
+        if settings().demo_bundle:
+            from .demo_bundle import install_demo_bundle
+
+            await run_in_threadpool(install_demo_bundle, settings().demo_bundle)
+        else:
+            await run_in_threadpool(seed_demo)
     yield
 
 
@@ -62,9 +69,27 @@ app.add_middleware(CORSMiddleware, allow_origins=[origin.strip() for origin in s
                    allow_headers=["Authorization", "Content-Type", "X-API-Key"])
 
 
+@app.middleware("http")
+async def protect_response(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_request: Request, error: RequestValidationError):
+    issues = [{"loc": item["loc"], "type": item["type"], "msg": item["msg"]} for item in error.errors()]
+    return JSONResponse({"detail": issues}, 422)
+
+
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request: Request, error: SQLAlchemyError):
-    logger.error("Database request failed at %s", request.url.path, exc_info=error)
+    route = request.scope.get("route")
+    logger.error("%s", json.dumps({"event": "database.request_failed", "route": getattr(route, "path", None),
+                                   "error_type": type(error).__name__}))
     return JSONResponse({"detail": "The datastore could not complete the request."}, 503)
 
 

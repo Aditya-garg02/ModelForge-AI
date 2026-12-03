@@ -180,6 +180,8 @@ pre.code-block{overflow:auto;max-height:390px;padding:12px;border-radius:8px;bor
 .landing-nav>div{display:flex;align-items:center;gap:20px;font-size:.86rem;color:var(--muted)}
 .landing-nav a:hover,.landing-footer a:hover{color:var(--accent)}
 .landing-hero{margin:0 auto;max-width:1510px;display:grid;grid-template-columns:minmax(0,1.11fr) minmax(340px,.89fr);align-items:center;gap:clamp(24px,5vw,82px);padding:clamp(58px,9vw,124px) clamp(20px,7vw,112px) clamp(50px,7vw,100px)}
+@media(prefers-reduced-motion:no-preference){.landing-copy{animation:landing-enter .32s ease-out both}}
+@keyframes landing-enter{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 .landing-kicker{display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-size:.81rem;font-weight:700;border:1px solid var(--stroke);border-radius:20px;padding:5px 10px;margin-bottom:20px}
 .landing-hero h1{font-size:clamp(2.3rem,5.6vw,5.5rem);font-weight:780;letter-spacing:-.071em;line-height:.99}
 .landing-hero h1 em{color:#b29aff;font-style:normal}

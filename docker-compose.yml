@@ -16,6 +16,9 @@ x-app: &app
     MF_MAX_ROWS: ${MF_MAX_ROWS:-20000}
     MF_MAX_COLUMNS: ${MF_MAX_COLUMNS:-100}
     MF_MAX_JOBS: ${MF_MAX_JOBS:-4}
+    MF_MAX_DATASET_STORAGE_MB: ${MF_MAX_DATASET_STORAGE_MB:-128}
+    MF_MAX_PREDICTION_ROWS_PER_MINUTE: ${MF_MAX_PREDICTION_ROWS_PER_MINUTE:-2000}
+    MF_MAX_ACTIVE_REQUESTS: ${MF_MAX_ACTIVE_REQUESTS:-32}
     MF_SEED_DEMO: ${MF_SEED_DEMO:-true}
   depends_on:
     db:
@@ -78,13 +81,25 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import os; from celery import Celery; assert Celery(broker=os.environ['MF_BROKER_URL']).control.ping(timeout=4)"]
+      start_period: 20s
+      interval: 15s
+      timeout: 8s
+      retries: 6
   mlflow:
     profiles: [full]
-    image: ghcr.io/mlflow/mlflow:v3.10.1
-    command: [mlflow, server, --host, 0.0.0.0, --port, '5000', --allowed-hosts, 'mlflow:5000,localhost:5000,127.0.0.1:5000', --backend-store-uri, 'sqlite:////tracking/mlflow.db', --artifacts-destination, '/tracking/artifacts']
+    image: ghcr.io/mlflow/mlflow:v3.18.0
+    command: [mlflow, server, --host, 0.0.0.0, --port, '5000', --allowed-hosts, '${MF_MLFLOW_ALLOWED_HOSTS:-mlflow:5000,localhost:5000,127.0.0.1:5000}', --backend-store-uri, 'sqlite:////tracking/mlflow.db', --artifacts-destination, '/tracking/artifacts']
     ports: ['127.0.0.1:5000:5000']
     volumes:
       - tracking:/tracking
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; request = urllib.request.Request('http://127.0.0.1:5000/health', headers={'Host': 'mlflow:5000'}); urllib.request.urlopen(request)"]
+      start_period: 20s
+      interval: 15s
+      timeout: 5s
+      retries: 8
 
 volumes:
   postgres:

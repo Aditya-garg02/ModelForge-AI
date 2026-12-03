@@ -19,7 +19,7 @@ bearer = HTTPBearer(auto_error=False)
 passwords = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 email_pattern = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 DEMO_ID = "00000000000000000000000000000001"
-_limits: dict[tuple, deque] = defaultdict(deque)
+_limits: dict[tuple, deque[tuple[float, int]]] = defaultdict(deque)
 _limit_lock = Lock()
 
 
@@ -35,21 +35,21 @@ def grant(db, workspace):
     return {"token": token, "id": workspace.id, "name": workspace.name, "guest": workspace.user_id is None}
 
 
-def rate_limit(key, requests: int, seconds=60):
+def rate_limit(key, requests: int, seconds=60, *, weight=1):
     now = monotonic()
     with _limit_lock:
         if len(_limits) >= 4096:
             for item, timestamps in list(_limits.items()):
-                if not timestamps or now - timestamps[-1] >= 3600:
+                if not timestamps or now - timestamps[-1][0] >= 3600:
                     _limits.pop(item, None)
             if len(_limits) >= 4096 and key not in _limits:
                 raise HTTPException(429, "Rate limit exceeded. Try again later.")
         events = _limits[key]
-        while events and now - events[0] >= seconds:
+        while events and now - events[0][0] >= seconds:
             events.popleft()
-        if len(events) >= requests:
+        if sum(value for _, value in events) + weight > requests:
             raise HTTPException(429, "Rate limit exceeded. Try again later.", headers={"Retry-After": str(seconds)})
-        events.append(now)
+        events.append((now, weight))
 
 
 def client_key(request: Request, name: str):

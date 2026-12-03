@@ -7,6 +7,7 @@ from pathlib import PurePath
 
 import numpy as np
 import pandas as pd
+from openpyxl import load_workbook
 
 
 def clean(value):
@@ -29,11 +30,65 @@ def numeric_columns(frame):
     return frame.select_dtypes(include="number").columns.tolist()
 
 
+def spreadsheet_text(value):
+    if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@")):
+        return "'" + value
+    return value
+
+
+def spreadsheet_csv(frame):
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(spreadsheet_text(name) for name in frame.columns)
+    for row in frame.itertuples(index=False, name=None):
+        writer.writerow("" if pd.isna(item) else spreadsheet_text(item) for item in row)
+    return output.getvalue()
+
+
+def read_workbook(data, rows, columns):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        members = archive.infolist()
+        if len(members) > 256 or sum(item.file_size for item in members) > 16 * 1024 * 1024:
+            raise ValueError("The uncompressed workbook exceeds the allowed size.")
+        if len({item.filename for item in members}) != len(members) or any(item.flag_bits & 1 for item in members):
+            raise ValueError("The workbook has duplicate or encrypted entries.")
+    workbook = load_workbook(io.BytesIO(data), read_only=True, keep_links=False, data_only=True)
+    try:
+        if not workbook.worksheets:
+            raise ValueError("The workbook has no data worksheet.")
+        sheet = workbook.worksheets[0]
+        if sheet.max_row and sheet.max_row > rows + 1:
+            raise ValueError(f"The first worksheet exceeds the {rows:,}-row limit.")
+        if sheet.max_column and sheet.max_column > columns:
+            raise ValueError(f"The first worksheet exceeds the {columns}-column limit.")
+        # Re-evaluate cell bounds while streaming. Bad dimension metadata must not hide
+        # extra columns or trigger an unbounded padded allocation.
+        sheet.reset_dimensions()
+        records = sheet.iter_rows(max_col=columns + 1, max_row=rows + 2, values_only=True)
+        headings = list(next(records, ()))
+        while headings and headings[-1] is None:
+            headings.pop()
+        if not headings or len(headings) > columns or any(value is None for value in headings):
+            raise ValueError("The first row needs non-empty column names within the column limit.")
+        content = []
+        for row in records:
+            if any(value is not None for value in row[len(headings):]):
+                raise ValueError("A worksheet row contains data without a column heading.")
+            content.append(row[:len(headings)])
+        while content and all(value is None for value in content[-1]):
+            content.pop()
+        return pd.DataFrame(content, columns=headings)
+    finally:
+        workbook.close()
+
+
 def load_frame(filename, data, rows, columns):
     suffix = PurePath(filename).suffix.lower()
     if suffix == ".csv":
         records = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
         header = next(records, [])
+        if len(header) > columns:
+            raise ValueError(f"The CSV exceeds the {columns}-column limit.")
         if len(set(name.strip() for name in header)) != len(header) or not all(name.strip() for name in header):
             raise ValueError("CSV column names must be non-empty and unique.")
         count = 0
@@ -48,11 +103,7 @@ def load_frame(filename, data, rows, columns):
         frame = pd.read_csv(io.BytesIO(data), nrows=rows + 1, encoding="utf-8-sig", keep_default_na=False,
                             na_values=[""])
     elif suffix == ".xlsx":
-        with zipfile.ZipFile(io.BytesIO(data)) as workbook:
-            names = workbook.infolist()
-            if len(names) > 256 or sum(item.file_size for item in names) > 32 * 1024 * 1024:
-                raise ValueError("The uncompressed workbook exceeds the allowed size.")
-        frame = pd.read_excel(io.BytesIO(data), nrows=rows + 1, engine="openpyxl", engine_kwargs={"keep_links": False})
+        frame = read_workbook(data, rows, columns)
     elif suffix == ".json":
         payload = json.loads(data)
         if not isinstance(payload, list) or not payload or any(
@@ -61,6 +112,8 @@ def load_frame(filename, data, rows, columns):
             raise ValueError("JSON must contain an array of objects with scalar values.")
         if len(payload) > rows:
             raise ValueError(f"Use at most {rows:,} rows.")
+        if len({key for row in payload for key in row}) > columns:
+            raise ValueError(f"The JSON records exceed the {columns}-column limit.")
         frame = pd.DataFrame(payload)
     else:
         raise ValueError("Upload a CSV, XLSX, or JSON file.")

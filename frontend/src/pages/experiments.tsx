@@ -40,6 +40,42 @@ function Curve({ title, points, first, second }: { title: string; points: object
     <Line dataKey={second} stroke="#a98bff" strokeWidth={2} dot={false}/></LineChart></ResponsiveContainer></Panel>
 }
 
+function ProbabilityCurves({ detail }: { detail: Experiment['detail'] }) {
+  const [label, setLabel] = useState('')
+  const options = detail.probability_curves ?? []
+  const chosen = options.find((item) => item.label === label) ?? options[0]
+  const roc = chosen?.roc ?? detail.roc
+  const pr = chosen?.pr ?? detail.pr
+  if (!roc || !pr) return null
+
+  const panels = [
+    { title: 'ROC curve', xLabel: 'False positive rate', yLabel: 'True positive rate', points: roc },
+    { title: 'Precision–recall curve', xLabel: 'Recall', yLabel: 'Precision', points: pr },
+  ]
+  return <Panel title="Probability curves" description={
+    chosen ? 'Each class is compared with all other classes combined.' :
+      detail.positive_class ? `Positive class · ${detail.positive_class}` : undefined
+  }>
+    {chosen && <div className="form-bar mb-4">
+      <Field label="Class for probability curves"><select value={chosen.label} onChange={(event) => setLabel(event.target.value)}>
+        {options.map((item) => <option key={item.label}>{item.label}</option>)}
+      </select></Field>
+      <p className="muted">ROC AUC {humanNumber(chosen.roc_auc)} · Average precision {humanNumber(chosen.average_precision)}</p>
+    </div>}
+    <div className="split equal">{panels.map(({ title, xLabel, yLabel, points }) => <Panel key={title} title={title}>
+      <ResponsiveContainer width="100%" height={240}>
+        <LineChart data={points} margin={{ left: 6, right: 18, bottom: 20 }}>
+          <CartesianGrid stroke="var(--stroke)" strokeDasharray="4 5"/>
+          <XAxis dataKey="x" type="number" domain={[0, 1]} label={{ value: xLabel, position: 'insideBottom', offset: -10 }}/>
+          <YAxis dataKey="y" type="number" domain={[0, 1]} label={{ value: yLabel, angle: -90, position: 'insideLeft' }}/>
+          <Tooltip contentStyle={tooltip} formatter={(value) => [humanNumber(Number(value)), yLabel]}/>
+          <Line name={yLabel} dataKey="y" type="linear" stroke="#a98bff" dot={false} isAnimationActive={false}/>
+        </LineChart>
+      </ResponsiveContainer>
+    </Panel>)}</div>
+  </Panel>
+}
+
 type ShapResult = {
   output: string; samples: number; baseline: number; prediction: number;
   summary: { feature: string; importance: number }[];
@@ -147,8 +183,7 @@ function Evaluation({ exp }: { exp: Experiment }) {
             <YAxis type="number" dataKey="residual"/><Tooltip contentStyle={tooltip}/><Scatter data={detail.points} fill="#51d5cb"/>
           </ScatterChart></ResponsiveContainer></Panel>}
     </div>}
-    {detail.roc && detail.pr && <div className="split equal"><Curve title="ROC curve" points={detail.roc.map(({ x,y }) => ({ FPR: x, TPR: y }))} first="FPR" second="TPR"/>
-      <Curve title="Precision–recall curve" points={detail.pr.map(({ x,y }) => ({ Recall: x, Precision: y }))} first="Recall" second="Precision"/></div>}
+    <ProbabilityCurves key={exp.id} detail={detail}/>
   </div>
 }
 

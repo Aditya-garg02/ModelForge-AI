@@ -50,15 +50,23 @@ jobs:
 
   compose-smoke:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      MF_PROFILE: full
+      MF_DOCKER_TARGET: full
+      MF_BROKER_URL: redis://redis:6379/0
+      MF_MLFLOW_URI: http://mlflow:5000
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
       - run: printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - run: docker compose --profile full config --quiet
-      - run: docker compose up --detach --build --wait --wait-timeout 180
-      - run: |
-          curl --fail --silent http://127.0.0.1:5173/ | grep "ModelForge AI"
-          curl --fail --silent http://127.0.0.1:5173/api/health | grep '"database":"connected"'
+      - run: docker compose -p modelforge-ci --profile full up --detach --build --wait --wait-timeout 180
+      - run: docker compose -p modelforge-ci --profile full exec -T backend python -m alembic check
+      - run: python infrastructure/compose_smoke.py --project modelforge-ci
       - if: failure()
-        run: docker compose logs
+        run: docker compose -p modelforge-ci --profile full logs --tail 100
       - if: always()
-        run: docker compose down
+        run: docker compose -p modelforge-ci --profile full down

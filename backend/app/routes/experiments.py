@@ -2,7 +2,7 @@ import logging
 from datetime import UTC
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
 from ml_engine.estimators import ALGORITHMS, METRICS, candidates, catalog
@@ -81,6 +81,9 @@ def submit(db, space, config):
         raise HTTPException(422, str(exc)) from exc
     with submission_lock:
         expire_interrupted_jobs(db)
+        if db.bind.dialect.name == "postgresql":
+            # Serialize admission across API processes until this transaction commits.
+            db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": 7730161})
         active = select(Job).where(Job.status.in_(["queued", "running"]))
         if db.scalar(select(func.count()).select_from(active.subquery())) >= environment.max_jobs:
             raise HTTPException(429, "The training queue is full.")

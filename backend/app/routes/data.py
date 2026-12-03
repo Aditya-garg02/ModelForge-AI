@@ -2,7 +2,9 @@ import csv
 import xml.etree.ElementTree as xml
 import zipfile
 from pathlib import PurePosixPath
+from threading import Lock
 
+from defusedxml.common import DefusedXmlException
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from openpyxl.utils.exceptions import InvalidFileException
 from pandas.errors import EmptyDataError, ParserError
@@ -11,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from datasets.catalog import CATALOG, listing, sample
-from ml_engine.data import decode, explore, numeric_columns
+from ml_engine.data import decode, explore, numeric_columns, spreadsheet_csv
 from ml_engine.preprocessing import pipeline_for, standardize_frame
 
 from ..auth import DEMO_ID, rate_limit, workspace
@@ -22,6 +24,7 @@ from ..schemas import DatasetUpdate, TrainingConfig
 from ..services import activity, dataset_from_bytes
 
 router = APIRouter(prefix="/datasets", tags=["Datasets"])
+uploads = Lock()
 
 
 def get_dataset(db, dataset_id, owner, *, write=False):
@@ -70,10 +73,14 @@ def samples():
 def import_sample(key: str, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     if key not in CATALOG:
         raise HTTPException(404, "Sample not found.")
-    check_quota(db, space)
     name, _, _, contents = sample(key)
-    dataset, version = dataset_from_bytes(db, space.id, f"{name}.csv", contents, source=key)
-    db.commit()
+    with uploads:
+        check_quota(db, space)
+        try:
+            dataset, version = dataset_from_bytes(db, space.id, f"{name}.csv", contents, source=key)
+            db.commit()
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
     return pack(dataset, version)
 
 
@@ -97,25 +104,27 @@ def upload_version(db, space, file, dataset=None):
         return pack(*output)
     except IntegrityError as exc:
         raise HTTPException(409, "Another version was saved concurrently. Retry the upload.") from exc
-    except (ValueError, TypeError, IndexError, OSError, csv.Error, EmptyDataError, ParserError,
-            zipfile.BadZipFile, InvalidFileException, xml.ParseError) as exc:
+    except (ValueError, TypeError, IndexError, KeyError, OSError, csv.Error, EmptyDataError, ParserError,
+            zipfile.BadZipFile, InvalidFileException, xml.ParseError, DefusedXmlException) as exc:
         raise HTTPException(422, str(exc)[:300] or "The dataset could not be read.") from exc
 
 
 @router.post("", status_code=201)
 def upload(file: UploadFile = File(...), space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
-    check_quota(db, space)
-    return upload_version(db, space, file)
+    with uploads:
+        check_quota(db, space)
+        return upload_version(db, space, file)
 
 
 @router.post("/{dataset_id}/versions", status_code=201)
 def version_upload(dataset_id: str, file: UploadFile = File(...), space: Workspace = Depends(workspace),
                          db: Session = Depends(get_db)):
-    check_quota(db, space, version=True)
-    dataset = get_dataset(db, dataset_id, space.id, write=True)
-    if db.scalar(select(func.count()).select_from(DatasetVersion).where(DatasetVersion.dataset_id == dataset.id)) >= 8:
-        raise HTTPException(409, "This dataset has reached its version retention limit.")
-    return upload_version(db, space, file, dataset)
+    with uploads:
+        check_quota(db, space, version=True)
+        dataset = get_dataset(db, dataset_id, space.id, write=True)
+        if db.scalar(select(func.count()).select_from(DatasetVersion).where(DatasetVersion.dataset_id == dataset.id)) >= 8:
+            raise HTTPException(409, "This dataset has reached its version retention limit.")
+        return upload_version(db, space, file, dataset)
 
 
 @router.get("/{dataset_id}/versions")
@@ -155,7 +164,7 @@ def download(version_id: str, space: Workspace = Depends(workspace), db: Session
     from fastapi.responses import Response
 
     version, _ = get_version(db, version_id, space.id)
-    return Response(decode(version.data).to_csv(index=False), media_type="text/csv",
+    return Response(spreadsheet_csv(decode(version.data)), media_type="text/csv",
                     headers={"Content-Disposition": f"attachment; filename=dataset-{version.id}.csv"})
 
 

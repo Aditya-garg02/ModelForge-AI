@@ -2,7 +2,7 @@ import tempfile
 from pathlib import Path
 
 
-def log_experiment(uri, experiment, config, artifact):
+def log_experiment(uri, experiment, config, artifact, logs=()):
     import mlflow
 
     mlflow.set_tracking_uri(uri)
@@ -14,6 +14,8 @@ def log_experiment(uri, experiment, config, artifact):
         mlflow.log_metric("training_duration_seconds", experiment.duration)
         mlflow.log_dict(config.model_dump(mode="json"), "configuration.json")
         mlflow.log_dict(experiment.result, "evaluation.json")
+        if logs:
+            mlflow.log_text("\n".join(logs), "training.log")
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "pipeline.joblib"
             path.write_bytes(artifact)
