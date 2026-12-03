@@ -1,6 +1,11 @@
 .git
 .venv*
-.env
+venv
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.pfx
 data
 **/__pycache__
 **/node_modules

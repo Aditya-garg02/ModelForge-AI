@@ -1,36 +1,29 @@
 # ModelForge AI project status
 
-Updated December 2, 2026. Current milestone is the locally verified portfolio application, with cloud configuration prepared for deployment.
+Updated December 3, 2026. The audited milestone includes the working local application, two verified Docker profiles, and configuration for a hosted portfolio demo.
 
-## Completed
+## Core workflow
 
-- **Phase 1 · Foundation.** Modular monorepo, Alembic migrations, responsive dark and light workspace, landing page, 19 workspace routes, and four attributed reference datasets.
-- **Phase 2 · Core ML.** Validated CSV, XLSX, and JSON ingestion, version management, profiling, statistics, Plotly box and violin plots, correlation and missingness, and fitted preprocessing and feature recipes.
-- **Phase 3 · AutoML and evaluation.** Manual and automated supervised training, real progress and retries, three tuning engines, validation leaderboards, held-out metrics, bounded learning curves, fitted artifact exports, and batch and single predictions.
-- **Phase 4 · Advanced ML.** Clustering, anomaly detection, PCA, t-SNE, global permutation importance, local feature sensitivity, and optional bounded SHAP and boosted estimators. The Learning Lab includes five interactive visualizations and separate NumPy implementations.
-- **Phase 5 · MLOps.** Database-backed experiments and reproducible configs, model versioning and alias promotion, active inference routes, hashed API keys, monitoring, saved monitoring snapshots, and optional worker and MLflow components.
-- **Phase 6 · Product experience.** Accounts and per-session guest workspaces, backend-driven overview, settings, educational documentation, viva preparation, and PDF, HTML, CSV, and JSON reports.
-- **Phase 7 · Delivery infrastructure.** Dependency locks, CI, SQLite and PostgreSQL configuration, two Compose profiles, deployment instructions, and resource and ownership checks.
-- **Phase 8 · Portfolio assets.** Genuine screenshots captured from the running app and a repository-ready README. Public deployment remains pending.
+ModelForge AI lets students and developers move from a dataset to a versioned prediction API in a single workspace. Guests can try four attributed public datasets and fitted reference models. Users can upload CSV, XLSX, or JSON, profile the data, set preprocessing and feature recipes, train and compare estimators, explain predictions, register a fitted version, and run single or batch inference. The platform also provides unsupervised analysis, monitoring and reports, and an interactive Learning Lab.
+
+## What changed in this audit
+
+- Multiclass classification now reports one-vs-rest ROC and precision–recall curves, ROC AUC, and average precision on held-out rows. Optional SMOTE runs inside each training fold for numeric classification. Regression handles undefined R², and the LOF display uses fitted outlier scores.
+- Upload parsing and XLSX storage bounds, CSV exports, API input errors, rate limits, queue admission and guest API key expiry were hardened. The retention command previews scoped deletions by default. Runtime and development lockfiles were patched and rescanned.
+- Images pretrain public reference models at build time. The CPU-only Portfolio profile serves them without Redis, a separate worker, or MLflow. The Full profile adds Redis-backed Celery and MLflow, both exercised against real services. The landing page now loads 106.24 kB of entry JavaScript after gzip, down from 146.73 kB, with graphs loaded on demand.
+- The README includes 13 screenshots captured by Playwright and three architecture diagrams. Deployment instructions describe GitHub, Vercel, Render and Neon setup and the hosted acceptance checks.
 
 ## Verification
 
-- Python 3.12: 17 Pytest tests passed. They cover upload formats, split leakage, tuning, unsupervised estimators, auth, tenant isolation, artifact serialization, deployment access, monitoring, and reports.
-- Frontend: Three Vitest tests and three Playwright tests passed. ESLint, the TypeScript check, and the production Vite build passed. The browser checks cover training and inference from an uploaded dataset, mobile navigation and layout, and Plotly rendering.
-- Alembic upgraded SQLite, found no pending schema operations, and generated PostgreSQL SQL successfully. Both Compose profiles passed configuration validation.
-- The optional environment installed from its lockfile. XGBoost and LightGBM were exercised for classification and regression. A SHAP smoke test verified the base value and feature contributions summed to the prediction. A Celery eager task completed a job, and MLflow recorded an experiment in a disposable tracking database.
-- Docker Compose services could not be started on this machine because the Docker engine was unavailable. PostgreSQL service and the Redis transport still need live verification. LightGBM emitted upstream scikit-learn feature-name warnings on the transformed NumPy matrix. The lazy Plotly bundle triggered Vite’s size warning.
+- 43 Pytest tests, three Vitest tests, and six Playwright tests passed. Ruff, ESLint, TypeScript and the production build passed. Playwright opened all 19 workspace pages at desktop and mobile widths and completed classification and regression workflows through registration and prediction.
+- Both Docker profiles built and started. PostgreSQL migrations and service health passed. The Portfolio instance trained and served under a 0.10 CPU, 512 MiB limit. The Full stack completed a Redis-backed training job, checked failure and queued cancellation, verified numeric SHAP additivity, and confirmed the PostgreSQL records and byte-identical MLflow model artifact survived service restarts.
+- The base, development and Full Python locks and the npm lock reported zero known advisories in the final scans. The test report documents dependency, build and container-image scan scope. [Test report](TEST_REPORT.md)
 
-## Architecture decisions
+## Readiness verdicts
 
-- The train and validation splits determine selection. The held-out test split measures the selected refit, while scikit-learn fits preprocessing independently inside cross-validation folds.
-- Model artifacts and dataset versions use capped database blobs, including on the portfolio profile. This provides persistence across Render filesystem resets and keeps local and cloud storage behavior consistent.
-- Local training deliberately uses one worker with cooperative cancellation and stage-level budgets. The full Compose worker adds process time limits. Training is CPU-only.
-- Reference examples are read-only. A guest or signed-in account gets a separate workspace for uploads, jobs, predictions, and deployments. Guest tokens expire after 24 hours.
+1. **College AI/ML project · Ready.** The working application, real model outputs, evaluation checks, learning content and reproducible local instructions support a classroom demonstration and assessment.
+2. **GitHub portfolio · Ready for publication approval.** The source, tests, screenshots, setup and audit documents are in local Git history. The first hosted Actions run follows publication.
+3. **Public demo · Ready for hosted acceptance after approval.** Both local deployment profiles passed. GitHub publication, provider account setup, secret entry, and the browser workflow and persistence check on the hosted service are pending. No live demo URL has been verified. [Deployment guide](DEPLOYMENT_GUIDE.md)
+4. **Full production · Incomplete.** Shared rate limits, capacity and recovery tests, automatic retention and account deletion, backups, service monitoring, and image/provenance scanning remain operational gates. [Security review](SECURITY_REVIEW.md)
 
-## Pending and known limits
-
-- Publish and verify the Vercel, Render, and Neon deployment after the repository and accounts are connected. No live URL has been verified. Follow [deployment instructions](docs/DEPLOYMENT.md).
-- Run both Compose profiles on a host with Docker Engine, exercise PostgreSQL against migrations, run a job through the Redis broker, and verify the networked MLflow service.
-- Before broader public use, add retention and cleanup for expired guests and telemetry, external artifact storage for high-volume workloads, distributed rate limiting, and storage monitoring.
-- Remaining ML extensions include SMOTE, optional UMAP and DVC, multiclass PR and ROC curves, richer SHAP support for categorical models, scheduled alert delivery, and feature selection comparison across automatically paired runs. Retraining, promotion, and deployment are explicit workspace actions.
+See the [requirements audit](REQUIREMENTS_AUDIT.md) for the original specification coverage and prioritized remaining work.
