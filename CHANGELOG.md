@@ -7,8 +7,9 @@
 - Added scheduled in-app drift/health alerts, API playground, model cards and richer exports.
 - Added hard Portfolio process limits, proxy trust controls, aggregate quotas, OIDC maintenance, encrypted backup/recovery support and a private free bucket.
 - Added optional UMAP, seventeen worked learning topics and an executed DVC example.
+- Fixed timestamps in JSON report downloads, matched GitHub's immutable workflow subject, removed proxy-network details from identity diagnostics and closed direct activation of disabled historical models.
 
-## Current engineering pass
+## Earlier engineering pass
 
 - Added descriptive dataset-quality reports, task guidance, leakage warnings and version comparison.
 - Expanded estimator support with classification and regression Extra Trees, classification Histogram Gradient Boosting and regression KNN.

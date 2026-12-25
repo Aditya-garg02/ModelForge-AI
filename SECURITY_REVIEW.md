@@ -27,7 +27,7 @@ Sources: [Pillow advisory](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9), [
 
 Scheduled in-app drift/latency/error alerts are scoped to the workspace; unchanged alerts are deduplicated. Notifications and telemetry have bounded retention. No external email or chat messages are automatically sent by the app.
 
-The maintenance endpoint accepts only RS256 GitHub OIDC identities for repository ID 1511157104, main, the exact maintenance workflow, the expected audience/issuer and scheduled/manual events. Expiry, signature and replay quota are checked. Forks, pull requests, other workflows and arbitrary session tokens do not receive operator access.
+The maintenance endpoint accepts only RS256 GitHub OIDC identities for owner ID 261755119 and repository ID 1511157104, main, the exact maintenance workflow, the expected audience/issuer and scheduled/manual events. It checks the [immutable subject](https://docs.github.com/en/actions/reference/security/oidc#immutable-subject-claims) against the repository configuration, verifies expiry and signature, and limits token replay. Forks, pull requests, other workflows and arbitrary session tokens do not receive operator access.
 
 Backups stream from pg_dump directly into age; plaintext is never written to disk. Encryption uses only a public recipient in the service, with the recovery identity kept locally. Private S3 storage uses path-style SigV4 and server-owned keys. Backup size/time/retention are bounded to 32 MiB, 90 seconds and seven daily objects. Restore tooling creates a fresh database and never overwrites production.
 

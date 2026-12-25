@@ -2,7 +2,7 @@
 
 ## Completion and security update · December 25, 2026
 
-Implementation and local verification are complete for the bounded Portfolio and optional local Full profiles. This revision is being prepared for GitHub and hosted deployment. The live application remains the last deployed version until hosted acceptance is recorded below.
+GitHub [verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954680) and [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954775) passed for the first release in this pass, `0a593b6`. Vercel and Render deployed that revision. The hosted migration retained a pre-existing test session and inference key, identical dataset and fitted artifact bytes, and the expected prediction. Live browser checks passed for training controls and mobile Learning Lab. Follow-up verification covers a JSON timestamp export fix and GitHub's repository-specific immutable workflow identity.
 
 - Live app: https://modelforge-ai-eight.vercel.app
 - Public MIT repository: https://github.com/Aditya-garg02/ModelForge-AI
@@ -23,7 +23,7 @@ Implementation and local verification are complete for the bounded Portfolio and
 
 ## Verification
 
-The current local application suite passed 86 Python tests (one optional UMAP test skipped in the base environment), Ruff, frontend lint/typecheck, three frontend tests, production build and ten Playwright tests. The Linux Full ML suite passed 60 tests including actual UMAP, supported estimators, metric/search combinations and artifact contracts. Both SQLite and PostgreSQL migrations passed drift checks. Real Celery/MLflow, byte-identical artifacts and restart persistence passed. Plain and encrypted backup restoration passed. Final evidence and any reruns appear in TEST_REPORT.md.
+The current local application suite passed 89 Python tests (one optional UMAP test skipped in the base environment), Ruff, frontend lint/typecheck, three frontend tests, production build and ten Playwright tests. The Linux Full ML suite passed 60 tests including actual UMAP, supported estimators, metric/search combinations and artifact contracts. Both SQLite and PostgreSQL migrations passed drift checks. Real Celery/MLflow, byte-identical artifacts and restart persistence passed. Plain and encrypted backup restoration passed. Final evidence and any reruns appear in TEST_REPORT.md.
 
 All four Python locks and the npm lock passed advisory audits. Scans of Portfolio, Full, tracking, frontend, PostgreSQL and Redis reported zero high or critical findings. No advisory was suppressed. The isolated 0.1 CPU and 512 MiB test completed training, prediction and cancellation with a peak of 445 MiB. A separate hard-timeout test confirmed that Celery replaced the stopped child and persisted a subsequent training run.
 

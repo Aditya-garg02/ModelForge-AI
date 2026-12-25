@@ -2,7 +2,7 @@
 
 ## Current completion pass · December 25, 2026
 
-- Base: 86 pytest tests passed, one optional UMAP test skipped; Ruff passed.
+- Base: 89 pytest tests passed, one optional UMAP test skipped; Ruff passed.
 - Linux Full ML: 60 tests passed, including actual UMAP, model serialization, all supervised selection metrics and grid/random/Optuna combinations.
 - Frontend: lint, typecheck, three unit tests and production build passed. Ten Playwright tests passed in 1.5 minutes, including calibration, independent reviewer actions, threshold activation, API playground and delivered drift notices.
 - SQLite and real PostgreSQL migrated to c7fc7e9ad057 and passed Alembic drift checks.

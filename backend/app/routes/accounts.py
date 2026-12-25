@@ -1,3 +1,6 @@
+import hmac
+from secrets import token_bytes
+
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select, text
@@ -5,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import (
-    client_identity, client_key, digest, email_pattern, grant, owner_workspace,
+    client_identity, client_key, email_pattern, grant, owner_workspace,
     passwords, rate_limit, role_for, session_token, workspace,
 )
 from ..config import settings
@@ -15,6 +18,7 @@ from ..schemas import Credentials, EraseWorkspace, NameInput
 from ..retention import erase_workspaces
 
 router = APIRouter(prefix="/auth", tags=["Accounts"])
+_identity_key = token_bytes(32)
 
 
 @router.post("/guest", status_code=201)
@@ -75,12 +79,10 @@ def me(space: Workspace = Depends(workspace), token: SessionToken = Depends(sess
 
 @router.get("/client-identity")
 def identity(request: Request, space: Workspace = Depends(owner_workspace)):
-    from ipaddress import ip_address, ip_network
-
     address, source = client_identity(request)
-    peer = ip_address(request.client.host)
-    network = str(ip_network(f"{peer}/24" if peer.version == 4 else f"{peer}/64", strict=False)) if peer.is_private else None
-    return {"fingerprint": digest(address), "source": source, "private_proxy_network": network}
+    # Only compare requests from this workspace during this process lifetime.
+    fingerprint = hmac.digest(_identity_key, f"{space.id}:{address}".encode(), "sha256").hex()
+    return {"fingerprint": fingerprint, "source": source}
 
 
 @router.patch("/workspace")

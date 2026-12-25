@@ -208,6 +208,8 @@ def deployments(space: Workspace = Depends(workspace), db: Session = Depends(get
 
 def validate_threshold(db, version, threshold):
     exp = db.get(Experiment, version.experiment_id)
+    if exp.algorithm == "lightgbm":
+        raise HTTPException(422, "LightGBM serving is disabled. Retrain with a supported estimator.")
     if threshold is not None and (exp.task != "classification" or len(exp.result.get("classes", [])) != 2):
         raise HTTPException(422, "A serving threshold requires a binary probability classifier.")
 

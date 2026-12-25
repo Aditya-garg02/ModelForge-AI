@@ -18,7 +18,8 @@ def test_maintenance_checks_signed_repository_workflow_and_event(monkeypatch):
     monkeypatch.setattr("backend.app.maintenance.rate_limit", lambda *args, **kwargs: None)
     now = datetime.now(UTC)
     claims = {
-        "iss": ISSUER, "aud": AUDIENCE, "sub": "repo:Aditya-garg02/ModelForge-AI:ref:refs/heads/main",
+        "iss": ISSUER, "aud": AUDIENCE, "repository_owner_id": "261755119",
+        "sub": "repo:Aditya-garg02@261755119/ModelForge-AI@1511157104:ref:refs/heads/main",
         "iat": now, "nbf": now, "exp": now + timedelta(minutes=5), "jti": "fixture-token",
         "repository": "Aditya-garg02/ModelForge-AI", "repository_id": "1511157104",
         "ref": "refs/heads/main", "event_name": "workflow_dispatch",
@@ -26,6 +27,8 @@ def test_maintenance_checks_signed_repository_workflow_and_event(monkeypatch):
     }
     verify_operator(jwt.encode(claims, private, algorithm="RS256"))
     for changed in [
+        {"repository_owner_id": "0"}, {"sub": "repo:Aditya-garg02/ModelForge-AI:ref:refs/heads/main"},
+        {"sub": "repo:Aditya-garg02@0/ModelForge-AI@1511157104:ref:refs/heads/main"},
         {"repository": "other/repo"}, {"repository_id": "0"}, {"ref": "refs/heads/feature"},
         {"event_name": "pull_request"}, {"event_name": "push"}, {"aud": "other"},
         {"iss": "https://untrusted.example"}, {"sub": "repo:other/repo:ref:refs/heads/main"},

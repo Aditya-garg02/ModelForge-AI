@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     backup_public_key: str = ""
     maintenance_repository: str = "Aditya-garg02/ModelForge-AI"
     maintenance_repository_id: str = "1511157104"
+    maintenance_owner_id: str = "261755119"
     maintenance_enabled: bool = False
     monitor_latency_warn_ms: int = Field(1000, ge=100, le=30000)
     monitor_error_warn_ratio: float = Field(0.1, ge=0.01, le=1)

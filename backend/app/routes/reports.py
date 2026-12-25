@@ -4,6 +4,7 @@ import io
 import json
 
 from fastapi import HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import Response
 
 from ..models import Dataset, DatasetVersion, Job
@@ -73,8 +74,8 @@ def export_report(db, exp, file_type, *, include_shap=False):
         ])
     plots = diagnostics(run)
     if file_type == "json":
-        body, content = json.dumps({"configuration": job.config, "experiment": run, "charts": plots},
-                                   ensure_ascii=False, indent=2), "application/json"
+        payload = jsonable_encoder({"configuration": job.config, "experiment": run, "charts": plots})
+        body, content = json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False), "application/json"
     elif file_type == "csv":
         output = io.StringIO()
         writer = csv.writer(output)

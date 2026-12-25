@@ -1,5 +1,6 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from io import BytesIO
+from itertools import count
 from uuid import uuid4
 
 import joblib
@@ -25,10 +26,15 @@ from ml_engine.data import load_frame
 from ml_engine.training import train
 
 
-@pytest.fixture(scope="module")
+test_clients = count(1)
+
+
+@pytest.fixture
 def client():
     Base.metadata.create_all(engine)
-    with TestClient(app) as value:
+    # Independent scenarios have independent clients. Requests inside the same
+    # scenario still share the real database-backed address quota.
+    with TestClient(app, client=(f"192.0.2.{next(test_clients)}", 50000)) as value:
         yield value
 
 
@@ -156,6 +162,42 @@ def test_proxy_identity_ignores_untrusted_and_spoofed_headers(monkeypatch):
     assert probe('10.1.2.3',[(b'x-forwarded-for',b'1.1.1.1')]) == ('10.1.2.3','socket')
     assert probe('10.1.2.3',[(b'cf-connecting-ip',b'1.1.1.1')]) == ('1.1.1.1','trusted-edge-header')
     assert probe('10.1.2.3',[(b'cf-connecting-ip',b'not-an-ip')]) == ('10.1.2.3','socket')
+
+
+def test_real_experiment_report_downloads_include_timestamp_and_charts(client):
+    _, owner = account(client)
+    _, exp = fitted_version(client, owner, binary=True)
+    path = f"/api/experiments/{exp}/report/"
+    response = client.get(path + "json", headers=owner)
+    assert response.status_code == 200
+    payload = response.json()
+    assert datetime.fromisoformat(payload["experiment"]["created_at"])
+    assert payload["experiment"]["id"] == exp and payload["configuration"]["algorithm"] == "logistic"
+    assert payload["charts"][0]["points"]
+    assert "<svg" in client.get(path + "html", headers=owner).text
+    assert "accuracy" in client.get(path + "csv", headers=owner).text
+    assert PdfReader(BytesIO(client.get(path + "pdf", headers=owner).content), strict=True).pages
+
+
+def test_identity_diagnostics_are_private_and_workspace_scoped(client):
+    _, owner = account(client)
+    _, other = account(client)
+    path = "/api/auth/client-identity"
+    result = client.get(path, headers=owner).json()
+    assert set(result) == {"fingerprint", "source"} and result["source"] == "socket"
+    assert client.get(path, headers=owner | {"X-Forwarded-For": "192.0.2.30"}).json() == result
+    assert client.get(path, headers=other).json()["fingerprint"] != result["fingerprint"]
+
+
+def test_disabled_historical_model_cannot_be_activated_or_approved(client):
+    _, owner = account(client)
+    model, exp_id = fitted_version(client, owner)
+    version = model["versions"][0]["id"]
+    with SessionLocal.begin() as db:
+        db.get(Experiment, exp_id).algorithm = "lightgbm"
+    assert client.get("/api/experiments/" + exp_id, headers=owner).status_code == 200
+    assert client.put("/api/deployments/" + version, headers=owner).status_code == 422
+    assert client.post("/api/collaboration/reviews", headers=owner, json={"version_id": version}).status_code == 422
 
 
 def test_scheduled_monitoring_delivers_owned_alerts(client):

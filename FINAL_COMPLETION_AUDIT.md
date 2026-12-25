@@ -19,7 +19,7 @@ The owner authorized completion of pending features, security fixes, public GitH
 
 ## Current evidence
 
-- 86 base Python tests pass, with optional UMAP skipped there.
+- 89 base Python tests pass, with optional UMAP skipped there.
 - 60 Linux Full ML tests pass, including UMAP and supported optional model paths.
 - Ruff, frontend lint/typecheck, three frontend tests and build pass.
 - Ten Playwright tests pass, including independent reviewer actions and live API playground predictions.

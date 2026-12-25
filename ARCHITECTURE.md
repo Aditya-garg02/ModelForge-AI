@@ -1,20 +1,20 @@
 # ModelForge AI architecture
 
-The React workspace calls the FastAPI API through a same-origin proxy locally or an exact configured HTTPS origin in cloud deployments. Authenticated requests resolve a workspace before looking up datasets, experiments, registry versions, deployments and prediction history.
+The React workspace calls FastAPI through a same-origin proxy locally or an exact configured HTTPS origin in cloud deployments. The API resolves the active workspace and actor from the session. A membership check limits access to the current role. Dataset, experiment, registry, deployment, prediction, scheduling and notification queries use this workspace. The shared reference workspace is read-only.
 
 ## Data and model workflow
 
 CSV, XLSX and JSON are validated and normalized into compressed database blobs. Dataset versions store a profile alongside the data. Quality guidance describes the selected version and requires users to confirm the semantic ML task.
 
-The training engine splits supervised data before fitting. Cross-validation fits a separate preprocessing and estimator pipeline per fold. Candidate selection uses validation performance. The selected estimator is rebuilt on training plus validation rows, then evaluated once on the held-out test partition. Numeric SMOTE is training-only and stays in the serialized pipeline. Feature recipes, encoders, imputers, selectors and estimators use one fitted artifact.
+The training engine separates test data before fitting. When sigmoid calibration is selected, it also reserves a calibration partition before candidate comparison. Each fold fits its own preprocessing and estimator pipeline. Candidates share the same splits and selection uses validation performance. The engine refits the winning pipeline on training and validation rows, fits any requested calibrator on the reserved rows and evaluates on the held-out test partition. Numeric SMOTE applies only to training folds. Feature recipes, encoders, imputers, selectors, estimators and any calibrator stay in one fitted artifact.
 
 Unsupervised diagnostics state that they describe fitted data. DBSCAN, agglomerative clustering and t-SNE cannot be activated for out-of-sample prediction. Models and datasets originate in the platform. The API does not accept uploaded serialized model files.
 
 ## Runtime profiles
 
-The Portfolio profile uses one API instance and a bounded single-thread training executor. PostgreSQL stores datasets and model artifacts. The image prepares public reference models at build time. A stoppable maintenance thread performs bounded cleanup after each configured interval.
+The free Portfolio profile uses one API instance. A single coordinator launches a disposable training process with cancellation and a hard deadline. PostgreSQL stores datasets and model artifacts. The image prepares public reference models at build time. Background tasks process due monitors and clean up expired records while the service is awake.
 
-The Full profile dispatches training through Redis to Celery. PostgreSQL records lifecycle state, configuration, results and artifact bytes. MLflow mirrors completed runs and artifacts when enabled. MLflow and the broker remain private in hosted deployments. Optional SHAP and boosted estimators belong to the Full dependencies.
+The local Full profile dispatches training through Redis to Celery. PostgreSQL records lifecycle state, configuration, results and artifact bytes. MLflow mirrors completed runs and artifacts when enabled. The broker stays private and the tracking UI binds to loopback. Optional SHAP, UMAP and XGBoost belong to Full.
 
 ## Shared state and lifecycle
 
@@ -22,8 +22,10 @@ Request quotas use atomic database upserts into fixed-window rate buckets. Count
 
 Account erasure requires the current password and matching workspace name. Guests can reset their own workspace. Active jobs block erasure. The transaction removes dependent rows in foreign-key order and revokes sessions and keys. Soft deletion of individual datasets or registry models preserves lineage. Database backups and operator policy cover historical data.
 
-## Operational constraints
+## Reviews, monitoring and recovery
 
-The Portfolio executor checks budgets between estimator calls. Celery adds process time limits. Fixed-window quotas can admit a burst across a window boundary and depend on authenticated workspace identity or a correctly configured trusted proxy client address. A global edge remains appropriate for broad public exposure.
+The owner can require independent approval. Requests bind the version and optional binary threshold together. An owner or reviewer other than the requester can approve. A different threshold requires a matching approval. Revocation removes the member's workspace sessions and API keys.
 
-An external S3 adapter, independent approver roles, notification delivery and provider-specific backup automation remain extensions. Database artifact storage already survives filesystem resets.
+Drift, latency and error checks write monitoring history and deduplicated in-app notifications. GitHub Actions can request bounded maintenance using a short-lived identity restricted to this repository and workflow on main. The job checks storage, prunes expired records and runs due monitors. Once configured, the backup path streams PostgreSQL into age encryption before writing a private object. The recovery key stays offline. Free-service sleep can delay scheduled tasks.
+
+Fixed-window quotas can admit a short burst across a window boundary. The public service uses the socket peer for unauthenticated limits and ignores caller-provided forwarding headers. People behind the same proxy can share those limits.

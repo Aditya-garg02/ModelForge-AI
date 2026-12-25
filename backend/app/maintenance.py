@@ -41,9 +41,14 @@ def verify_operator(token):
         key = oidc_keys().get_signing_key_from_jwt(token).key
         claims = jwt.decode(token, key, algorithms=["RS256"], audience=AUDIENCE, issuer=ISSUER,
                             options={"require": ["exp", "iat", "nbf", "iss", "aud", "sub", "jti"]}, leeway=5)
+        # GitHub's immutable subject includes both IDs. Match the configured
+        # repository exactly, even if another account later claims its name.
+        owner, repository = config.maintenance_repository.split("/")
+        subject = (f"repo:{owner}@{config.maintenance_owner_id}/{repository}@{config.maintenance_repository_id}"
+                   ":ref:refs/heads/main")
         expected = {
             "repository": config.maintenance_repository, "repository_id": config.maintenance_repository_id,
-            "ref": "refs/heads/main", "sub": f"repo:{config.maintenance_repository}:ref:refs/heads/main",
+            "repository_owner_id": config.maintenance_owner_id, "ref": "refs/heads/main", "sub": subject,
             "workflow_ref": f"{config.maintenance_repository}/.github/workflows/maintenance.yml@refs/heads/main",
         }
         if any(claims.get(key) != value for key, value in expected.items()):
