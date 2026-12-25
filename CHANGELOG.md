@@ -1,5 +1,11 @@
 # Changelog
 
+## Automatic encrypted backups
+
+- Rotated the unused storage credential and activated daily encrypted database backups in the existing free deployment.
+- Restored the first cloud archive into an isolated PostgreSQL 17 instance and confirmed a repeat run avoided a duplicate.
+- Made a missing daily backup fail the maintenance workflow even when storage and retention checks succeed.
+
 ## Security and completion update
 
 - Removed affected PDF/image dependencies and disabled unpatched LightGBM; patched/minimized runtime images and retained severity gates.

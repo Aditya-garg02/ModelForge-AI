@@ -39,7 +39,7 @@ See the [requirements audit](REQUIREMENTS_AUDIT.md), [test report](TEST_REPORT.m
 
 The completion pass adds editor/reviewer collaboration, independent version/threshold approvals, separate-partition calibration, voting ensembles, selector comparisons, confidence intervals, model cards, scheduled in-app alerts and a real API playground. The Learning Lab has seventeen worked topics; the DVC pipeline reproduces the public Iris example. PDF/HTML/JSON exports include actual diagnostics.
 
-Images and dependencies are scanned with their severity gates intact. PDF rendering avoids Pillow, LightGBM is disabled pending an upstream fix, and Portfolio training has a hard process boundary. Encrypted backup/restore code is tested; cloud activation awaits permission for the separate storage credentials.
+Images and dependencies are scanned with their severity gates intact. PDF rendering avoids Pillow, LightGBM is disabled pending an upstream fix, and Portfolio training has a hard process boundary. Automatic encrypted backups are active. The first cloud archive was restored successfully in an isolated PostgreSQL 17 database.
 
 Dataset Studio provides a downloadable descriptive quality report, possible leakage warnings and comparison between versions. Training suggests a task for user confirmation and provides a preprocessing template. AutoML records candidate time, fold scores, train–validation gaps and transformed feature counts. Evaluation includes a binary threshold explorer for saved held-out outputs. Optional SHAP groups categorical inputs through the fitted pipeline.
 
@@ -200,7 +200,7 @@ The browser tests start their own backend and SQLite database. Set `MF_CHROME_PA
 - The portfolio tier is for short, CPU-only experiments. The Full profile adds process-level worker ceilings, while shared edge rate limiting and operational monitoring remain rollout work.
 - Multiclass curves and threshold diagnostics appear on newly evaluated runs. Reproduce older runs to populate them. SMOTE supports numeric classification. SHAP supports bounded numeric and categorical input schemas in the Full profile.
 - Signed-in model and dataset deletion preserves experiment history. Full workspace erasure removes owned records. Automatic retention runs on an active service. Operators can review policy counts with the dry-run command. [Security review](SECURITY_REVIEW.md)
-- Scheduled in-app alerts, optional UMAP, DVC reproducibility, reviewer approvals, calibration, ensembles and the API playground are implemented. Encrypted cloud-backup activation requires separate storage-credential consent. [Verified scope and limits](PROJECT_STATUS.md)
+- Scheduled in-app alerts, optional UMAP, DVC reproducibility, reviewer approvals, calibration, ensembles and the API playground are implemented. The six-hour maintenance workflow checks for a daily encrypted backup. [Verified scope and limits](PROJECT_STATUS.md)
 
 ## Dataset attribution and license
 

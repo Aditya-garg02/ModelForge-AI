@@ -25,11 +25,11 @@ The owner authorized completion of pending features, security fixes, public GitH
 - Ten Playwright tests pass, including independent reviewer actions and live API playground predictions.
 - Four Python advisory audits and npm audit pass. Container scan gates retain their original severity thresholds and no CVE ignore list.
 - Real PostgreSQL, Redis/Celery and MLflow artifacts survive tested service restarts.
-- Plain and age-encrypted backup archives restore into separate local databases with model bytes and the current migration revision.
+- Plain and age-encrypted backup archives restore into separate local databases. The first encrypted cloud archive also restored successfully with the expected schema, datasets and fitted artifacts.
 - DVC repro executes the public example and writes the reproducibility lock without a remote or private data.
 
 ## What remains outside completed code
 
-The new private Neon backup bucket is ready. Automatic approval review rejected saving its separate storage credentials in Render because prior consent covered database secrets only. Activation needs explicit owner consent; the code and local recovery are concrete and tested.
+Encrypted daily backups are active. Ongoing responsibilities include rotating the branch storage credential, keeping an independent copy of the recovery key, watching the backup size limit and repeating recovery drills. See the [operating guide](DEPLOYMENT_GUIDE.md).
 
 The free public deployment stays Portfolio. Full Redis/Celery/MLflow and heavier UMAP/SHAP paths are locally available and verified; no paid worker is created. Free-tier cold starts, quotas, best-effort schedules and lack of uptime SLA remain provider constraints. Formal human accessibility assessment, broader capacity/soak testing and ongoing incident ownership cannot be certified by this bounded pass. LightGBM remains disabled until a fixed upstream release.

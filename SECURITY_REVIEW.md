@@ -31,7 +31,7 @@ The maintenance endpoint accepts only RS256 GitHub OIDC identities for owner ID 
 
 Backups stream from pg_dump directly into age; plaintext is never written to disk. Encryption uses only a public recipient in the service, with the recovery identity kept locally. Private S3 storage uses path-style SigV4 and server-owned keys. Backup size/time/retention are bounded to 32 MiB, 90 seconds and seven daily objects. Restore tooling creates a fresh database and never overwrites production.
 
-Automatic approval review blocked persisting the separate S3 credentials in Render; cloud activation remains pending the owner's explicit permission. The local streaming encryption and independent restoration are verified. Existing database credential consent remains valid.
+With explicit owner authorization, the unused backup credential was revoked. Its replacement is restricted to storage read and write on the application branch. Only the S3 access pair was transferred to protected Render settings. The separate API token and private decryption identity were excluded. The bucket is private. The first encrypted object was restored into a temporary network-isolated PostgreSQL 17 instance, then the in-memory database was discarded. Rotate the credential before it expires and keep a secure independent copy of the recovery identity.
 
 ## Limits
 

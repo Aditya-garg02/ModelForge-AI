@@ -31,7 +31,19 @@ The live API returned revision `248a282`, the expected 3 MiB upload and 10,000 r
 
 A two-account test trained a binary logistic pipeline on the public Iris set with sigmoid calibration and two selector choices. The hosted job completed in 23.2 seconds including polling. The test parsed the 12-page PDF, JSON diagnostic points, CSV metrics, HTML plots and model card. An unrelated account could not read the dataset, experiment or model card. A one-use invitation, reviewer restrictions, denied self-approval, selection of the approved 0.6 threshold and denial of a changed 0.7 threshold all passed. The active endpoint predicted setosa and accepted a 12-row batch. A scheduled drift check delivered an inbox notice that the reviewer acknowledged. Removing that reviewer invalidated the session and revoking the inference key invalidated requests. Both temporary accounts were removed.
 
-The [real maintenance workflow](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828949689) authenticated on GitHub via the immutable repository identity. Retention, due-monitor and storage checks returned successfully. Datasets and artifacts used 720,819 of 268,435,456 configured bytes at that point. The backup step reported `not-configured`. The encrypted cloud upload is still off pending approval for separate storage credentials. Manual dispatch verifies execution, not the punctuality of future scheduled runs.
+The [initial maintenance run](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828949689) authenticated via the immutable repository identity. Retention, due-monitor and storage checks returned successfully. Datasets and artifacts used 720,819 of 268,435,456 configured bytes. Before storage was configured, the job could succeed even when the backup step reported `not-configured`. The updated workflow now treats that outcome as a failure.
+
+## Encrypted backup activation · December 25, 2026 UTC
+
+The dedicated unused credential was revoked. Its replacement grants only branch storage read and write. The private bucket and both provider free plans were confirmed. Render deployed `0a00e92` with the new protected settings. Only documentation differed from the prior application revision. The health check reported an operational API and connected database.
+
+- The [first hosted backup](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51829679602) saved a 253,599-byte age-encrypted PostgreSQL archive. The private Neon bucket independently reported the same size.
+- A [second dispatch](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51829784323) found the daily archive and skipped upload. The object count, timestamp and byte count remained unchanged.
+- A short-lived authenticated download was verified over HTTPS. After the local resolver refused the storage hostname, two public resolvers agreed on the addresses. The verification process used those addresses with the original hostname and TLS certificate checks. No system settings were changed.
+- The downloaded archive passed age decryption and a full PostgreSQL 17 restore. A temporary network-isolated database on a memory filesystem confirmed migration `c7fc7e9ad057`, datasets and nonempty fitted model artifacts. The temporary database was discarded and production was unchanged.
+- Ten simulated workflow responses covered successful, duplicate, missing, unsupported, empty, oversized and incorrectly encrypted backup results as well as a storage warning. The [updated workflow on GitHub](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51830296385) confirmed the existing archive. The active schedule runs every six hours and permits one backup per UTC date. These manual dispatches verify the backup path. Scheduled start times may vary.
+- The activation pass repeated Ruff, 89 Python tests with one optional skip, frontend lint, type checking, three frontend unit tests, a production build and ten Playwright browser tests. All required checks passed locally.
+- For the workflow update `0a7638c`, GitHub [application and Compose verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51830274672) and [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51830274834) passed. This revision changes the GitHub workflow and project status only. It requires no backend replacement.
 
 ## Historical evidence from prior revisions
 
@@ -78,7 +90,7 @@ This section records the expanded brief and supersedes the earlier dependency an
 
 The guest-reset browser test now resumes a fresh session, verifies a new token and uses its overview and dataset library. Logout clears cached authentication as well as workspace queries. Its first expanded assertion expected an automatic navigation to Overview. The application preserves the current Settings route, so the test now follows the actual navigation control. The final browser run passed eight tests in 1.7 minutes.
 
-The publication and deployment section above records the current hosted Actions, public application and restart-persistence results. Provider backup automation remains unverified.
+The publication and deployment section above records the initial hosted Actions, public application and restart-persistence results. The later encrypted backup activation section supersedes these historical checks.
 
 Executed December 3, 2026 on Windows with Python 3.12.10, Node 24.21.0, local Chrome, Docker Engine 29.9.3 and Docker Compose 5.7.0 with Linux containers. The browser used a separate SQLite database per run and actual application APIs. Docker used isolated projects and disposable credentials. All data came from bundled public datasets or generated test samples.
 

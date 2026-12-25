@@ -19,11 +19,11 @@ This current assessment supersedes earlier pending lists. Detailed execution evi
 
 Portfolio is the free public app. Full is the optional local Compose profile with Redis/Celery, MLflow, SHAP and UMAP. LightGBM is intentionally disabled due to an unpatched upstream advisory. XGBoost and other supported ensembles remain available in Full.
 
-Database-backed datasets and fitted artifacts remain durable and access controlled with a 256-MiB aggregate application budget. The private Neon object bucket is prepared for encrypted off-host backups. Moving large live artifacts out of PostgreSQL is unnecessary within the current bounded free quota and is an operator migration when usage warrants it.
+Database-backed datasets and fitted artifacts remain durable and access controlled with a 256-MiB aggregate application budget. The private Neon object bucket holds encrypted daily backups. A full recovery test passed using a downloaded archive. Moving large live artifacts out of PostgreSQL is unnecessary within the current bounded free quota and is an operator migration when usage warrants it.
 
 ## Remaining decisions and operational limits
 
-- Authorize the new storage-credential transfer to Render to activate encrypted cloud backups. The prior database transfer consent does not cover it according to automatic approval review.
+- Rotate the storage credential before expiry, safeguard the recovery identity and periodically test a fresh archive. The database and private bucket share a provider account.
 - Free cold starts, capacity and best-effort schedule timing remain. No paid background services were provisioned.
 - Formal screen-reader/user assessment, representative long-duration hosted load/soak tests and an organizational response/privacy owner remain ongoing operational responsibilities.
 - Future upstream vulnerabilities require new scans and updates. A fixed LightGBM release is needed before re-enabling it.

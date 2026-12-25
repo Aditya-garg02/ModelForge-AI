@@ -2,7 +2,7 @@
 
 [Open the app](https://modelforge-ai-eight.vercel.app) · [API documentation](https://modelforge-api-ljqd.onrender.com/api/docs) · [Public MIT repository](https://github.com/Aditya-garg02/ModelForge-AI) · [Release evidence](TEST_REPORT.md)
 
-The public service is running [248a282](https://github.com/Aditya-garg02/ModelForge-AI/commit/248a28287fa2f3d76b2661ed4295655cfabed7ed). The guest browser test and two-account approval workflow passed on the public deployment. [Automated verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329265) and [hosted maintenance](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828949689) passed. Automated encrypted cloud backups remain off.
+The backend runs [0a00e92](https://github.com/Aditya-garg02/ModelForge-AI/commit/0a00e9283e22f3b89345420e8f32120b8e7510bd), which has the same application code as the tested release 248a282. The guest browser test and two-account approval workflow passed on the public deployment. [Automated verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329265) and [hosted maintenance](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51829679602) passed. Automatic encrypted backups are active. A recovery drill restored the first cloud archive into a temporary PostgreSQL 17 database.
 
 ## What the platform does
 
@@ -51,6 +51,6 @@ The images no longer ship ReportLab, Pillow or LightGBM. LightGBM records remain
 | ML correctness | Verified for tested tasks | Split isolation, fitted preprocessing, separate calibration, evaluation and serialization have tests. Grouped and temporal datasets need suitable study designs. |
 | MLOps maturity | Demonstrated end to end | Versioning, independent approval, key-based serving, alerting and recovery work within the tested profiles. Heavy services run locally. |
 | Security readiness | Suitable for the bounded demo | Current release checks and tenant tests passed. Monitoring and dependency review need continued ownership. |
-| Full production | Further work required | Activate and rehearse automated off-host backups, validate sustained capacity, assign incident and privacy responsibilities and establish availability objectives. |
+| Full production | Further work required | Repeat recovery drills, validate sustained capacity, assign incident and privacy responsibilities and establish availability objectives. |
 
-Cloud backup credentials have not been installed. Keep a separate secure copy of the private recovery key. The public demo is intended for non-sensitive examples. See [project status](PROJECT_STATUS.md) for the latest hosted revision, evidence and remaining decisions.
+The new storage credential is limited to the application branch and needs rotation before expiry. Keep a separate secure copy of the private recovery key. The public demo is intended for non-sensitive examples. See [project status](PROJECT_STATUS.md) for the latest hosted revision, evidence and remaining decisions.
