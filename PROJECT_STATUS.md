@@ -2,7 +2,9 @@
 
 ## Completion and security update · December 25, 2026
 
-GitHub [verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954680) and [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954775) passed for the first release in this pass, `0a593b6`. Vercel and Render deployed that revision. The hosted migration retained a pre-existing test session and inference key, identical dataset and fitted artifact bytes, and the expected prediction. Live browser checks passed for training controls and mobile Learning Lab. Follow-up verification covers a JSON timestamp export fix and GitHub's repository-specific immutable workflow identity.
+The live Portfolio app runs release [248a282](https://github.com/Aditya-garg02/ModelForge-AI/commit/248a28287fa2f3d76b2661ed4295655cfabed7ed). Vercel completed deployment and Render returned the expected [runtime revision](https://modelforge-api-ljqd.onrender.com/api/runtime). GitHub [verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329265), [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329243) and a [manual maintenance run](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828949689) all passed.
+
+The hosted migration preserved a prior session and API key, identical dataset and fitted artifact bytes, and the original prediction. Public browser checks covered guest upload, training, registration, activation, predictions, monitoring and mobile learning controls. Two temporary signed-in accounts verified calibration, feature selection, independent approval, exact serving thresholds, all four report downloads, model cards, drift alerts, access controls and revocation. The test accounts were removed.
 
 - Live app: https://modelforge-ai-eight.vercel.app
 - Public MIT repository: https://github.com/Aditya-garg02/ModelForge-AI
@@ -19,7 +21,7 @@ GitHub [verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/run
 - Added model cards, a real API playground, configurable binary serving thresholds, expanded PDF/HTML/JSON diagnostics and optional Full-profile SHAP exports.
 - Added hard process isolation for Portfolio training, safe proxy-header defaults, global authentication/prediction/storage budgets, bounded prediction history, security response headers and storage-budget warnings.
 - Added seventeen Learning Lab topics with equations, complexity and worked examples; all five interactive demonstrations are exercised. Added a DVC pipeline/lock for the attributed public Iris example, with no credentials or remote configured.
-- Added six-hour GitHub OIDC maintenance without a database password in GitHub, streaming age-encrypted PostgreSQL backup support, a private Neon bucket, and restoration into a new isolated database.
+- Configured six-hour GitHub OIDC maintenance without a database password in GitHub. The hosted workflow checked retention, due monitors and storage successfully. A pre-migration Neon snapshot exists. Streaming age-encrypted PostgreSQL backup and restoration passed locally. The private bucket is ready and automatic cloud uploads remain off.
 
 ## Verification
 
@@ -29,7 +31,7 @@ All four Python locks and the npm lock passed advisory audits. Scans of Portfoli
 
 ## Remaining external constraints
 
-1. Cloud backup activation needs explicit permission to save the newly created storage access credentials in Render. Automatic approval review rejected this transfer because the earlier consent covered only database credentials. The encrypted backup code and independent local recovery test are complete. The private recovery key is ignored by Git at data/recovery/modelforge-backup.key; keep a separate secure copy.
+1. Cloud backup activation needs explicit permission to replace the unused storage credential and save the new credential in Render. Automatic approval review rejected the transfer because earlier consent covered database credentials only. Keep a separate secure copy of the private recovery key outside the repository. Git ignores the local recovery directory.
 2. The free public service runs Portfolio. Redis/Celery/MLflow, UMAP and SHAP are available in the locally verified Full profile. No paid background worker was provisioned.
 3. Free hosting has cold starts, bounded CPU/RAM/storage and no production uptime SLA. Monitoring resumes on wake and six-hour maintenance is best effort. A larger public workload, 24/7 response ownership and formal screen-reader/user testing require ongoing operations.
 4. LightGBM remains disabled pending a fixed upstream release. All shipped enabled dependencies are still subject to future advisories.

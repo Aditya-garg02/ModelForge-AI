@@ -4,7 +4,7 @@
 
 - Base: 89 pytest tests passed, one optional UMAP test skipped; Ruff passed.
 - Linux Full ML: 60 tests passed, including actual UMAP, model serialization, all supervised selection metrics and grid/random/Optuna combinations.
-- Frontend: lint, typecheck, three unit tests and production build passed. Ten Playwright tests passed in 1.5 minutes, including calibration, independent reviewer actions, threshold activation, API playground and delivered drift notices.
+- Frontend lint, type checking, three unit tests and production build passed. Ten Playwright tests passed in 1.6 minutes, including calibration, independent reviewer actions, threshold activation, API playground and delivered drift notices.
 - SQLite and real PostgreSQL migrated to c7fc7e9ad057 and passed Alembic drift checks.
 - Actual Redis/Celery, MLflow REST/UI, byte-identical artifact mirroring and database/session/model persistence across service restarts passed.
 - PostgreSQL custom-format backup restored into a fresh database with matching counts/model bytes. The streaming age-encrypted fixture also restored to a new isolated database: 6 datasets, 6 experiments, 30,151 model-artifact bytes, revision c7fc7e9ad057.
@@ -15,9 +15,23 @@
 - Under a bounded local load all 24 requests succeeded at concurrency four. Median latency was 250 ms and p95 was 747 ms. The first 1,000-row batch passed and the next hit the weighted quota as expected.
 - After deferring UMAP imports, its Linux transform test passed again. DVC confirmed the pipeline and outputs were up to date.
 
-Intermediate failures were resolved rather than hidden: installed the required Playwright browser, corrected test selectors/form input, made approval UI state responsive, added MLflow's server HTTP dependency, replaced the affected PostgreSQL 17 client with 18, removed unnecessary pip (and its stale embedded build SBOM), and deferred UMAP imports off service startup. The encrypted-recovery helper uses a read-only, network-disabled decryptor and preserves the host recovery-key permissions.
+Corrections included installing the Playwright browser, fixing test selectors, making the approval UI responsive, adding MLflow's HTTP dependency, replacing the affected PostgreSQL 17 client with 18, removing pip from runtime images and deferring UMAP imports. The encrypted recovery helper uses a read-only, network-disabled decryptor and preserves host recovery key permissions.
 
-Cloud backup activation remains blocked by automatic approval review pending explicit consent to store separate S3 credentials in Render. GitHub/live acceptance for this source revision is appended when completed. Free-hosting load is bounded evidence, not a production-capacity certificate.
+## Hosted release checks
+
+GitHub passed [application and Compose checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954680) and [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51826954775) on `0a593b6`. A Neon snapshot was taken before migration. A temporary owner session, deployment key, prediction and identical CSV and fitted artifact bytes survived the Render replacement. The test account was removed.
+
+On the public Vercel app, a fresh guest uploaded Iris, saved a target, previewed SMOTE, trained logistic regression, inspected ROC and precision–recall curves, predicted setosa, registered and activated the model, submitted a 15-row batch and opened monitoring. The guest workspace was then erased. Desktop calibration controls, 17 mobile learning topics and keyboard interaction with PCA were also checked.
+
+Live testing found that the JSON report writer could not serialize a timestamp. The follow-up release uses FastAPI's JSON encoder and exercises all four report downloads against a real fitted experiment. It also verifies the repository's immutable GitHub identity, removes network information from client diagnostics and rejects disabled historical models during promotion and activation. Separate test clients prevent unrelated sign-up scenarios from sharing a single address's quota. No production quota changed.
+
+GitHub [verification](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329265) and [security checks](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828329243) passed on `248a282`. The app job covered the suite, migrations, frontend checks and Playwright. Compose covered the real services, database restoration and worker recovery. All 12 security jobs passed. The guest browser workflow was repeated successfully on this final release and its temporary workspace was removed.
+
+The live API returned revision `248a282`, the expected 3 MiB upload and 10,000 row limits, 256 MiB storage budget and training isolation. Both public origins returned the expected security headers. CORS accepted the Vercel origin and denied an unrelated origin. An extra forwarding header did not change the test workspace's socket fingerprint.
+
+A two-account test trained a binary logistic pipeline on the public Iris set with sigmoid calibration and two selector choices. The hosted job completed in 23.2 seconds including polling. The test parsed the 12-page PDF, JSON diagnostic points, CSV metrics, HTML plots and model card. An unrelated account could not read the dataset, experiment or model card. A one-use invitation, reviewer restrictions, denied self-approval, selection of the approved 0.6 threshold and denial of a changed 0.7 threshold all passed. The active endpoint predicted setosa and accepted a 12-row batch. A scheduled drift check delivered an inbox notice that the reviewer acknowledged. Removing that reviewer invalidated the session and revoking the inference key invalidated requests. Both temporary accounts were removed.
+
+The [real maintenance workflow](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51828949689) authenticated on GitHub via the immutable repository identity. Retention, due-monitor and storage checks returned successfully. Datasets and artifacts used 720,819 of 268,435,456 configured bytes at that point. The backup step reported `not-configured`. The encrypted cloud upload is still off pending approval for separate storage credentials. Manual dispatch verifies execution, not the punctuality of future scheduled runs.
 
 ## Historical evidence from prior revisions
 

@@ -2,7 +2,7 @@
 
 **From Raw Data to Production Intelligence.**
 
-[Open the live app](https://modelforge-ai-eight.vercel.app) · [Public source](https://github.com/Aditya-garg02/ModelForge-AI) · MIT licensed.
+[Open the live app](https://modelforge-ai-eight.vercel.app) · [API reference](https://modelforge-api-ljqd.onrender.com/api/docs) · [Engineering report](FINAL_ENGINEERING_REPORT.md) · [Public source](https://github.com/Aditya-garg02/ModelForge-AI) · MIT licensed.
 
 The Portfolio demo runs on Vercel Hobby, Render Free and Neon Free. Hosted classification, inference, tenant isolation and restart persistence passed on December 25, 2026. Free services can take longer to wake after inactivity. See [verification and limitations](PROJECT_STATUS.md).
 
