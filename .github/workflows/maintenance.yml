@@ -24,7 +24,7 @@ jobs:
         run: |
           import json, os, time
           from urllib.request import Request, urlopen
-          from urllib.error import HTTPError, URLError
+          from urllib.error import URLError
           endpoint = 'https://modelforge-api-ljqd.onrender.com/api'
           # Wake only for actual maintenance. This is not an uptime keep-alive.
           for attempt in range(4):
@@ -45,7 +45,16 @@ jobs:
           with urlopen(request, timeout=120) as response:
               result = json.load(response)
           print(json.dumps(result))
+          backup = result.get('backup') or {}
+          saved = (backup.get('status') == 'saved' and backup.get('encryption') == 'age'
+                   and 0 < backup.get('bytes', 0) <= 32 * 1024 * 1024)
+          existing = backup.get('status') == 'already-backed-up'
+          archive = backup.get('object', '')
+          verified = (saved or existing) and archive.startswith('daily/') and archive.endswith('.dump.age')
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('Bounded maintenance completed.\n\n' + json.dumps(result, indent=2) + '\n')
+              summary.write('Daily backup confirmed.\n\n' if verified else 'Daily backup missing.\n\n')
+              summary.write(json.dumps(result, indent=2) + '\n')
+          if not verified:
+              raise SystemExit('No daily encrypted backup was confirmed. Check the protected backend settings and retry.')
           if result['storage']['warning']:
               raise SystemExit('Stored datasets and models exceed 80% of the configured free-hosting budget.')
