@@ -1,0 +1,34 @@
+name: Approved portfolio deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Trigger approved provider deployment hooks
+        env:
+          RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          test -n "$RENDER_DEPLOY_HOOK" && test -n "$VERCEL_DEPLOY_HOOK"
+          curl --fail --silent --show-error --max-time 30 -X POST "$RENDER_DEPLOY_HOOK" >/dev/null
+          curl --fail --silent --show-error --max-time 30 -X POST "$VERCEL_DEPLOY_HOOK" >/dev/null
+      - name: Wait for configured backend readiness
+        env:
+          API_ORIGIN: ${{ vars.PUBLIC_API_ORIGIN }}
+        run: |
+          test -n "$API_ORIGIN"
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --max-time 10 "$API_ORIGIN/api/health" >/dev/null; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+      - if: failure()
+        run: echo "::error::Hosted rollout failed. Inspect provider deploy logs and follow DEPLOYMENT_GUIDE.md rollback instructions."

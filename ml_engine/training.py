@@ -213,6 +213,7 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         options = {}
         optimization = []
         for index, code in enumerate(codes):
+            candidate_started = monotonic()
             report(15 + int(58 * index / len(codes)), f"Evaluating {ALGORITHMS[config.task][code][0]}.")
             try:
                 if code == "polynomial":
@@ -248,6 +249,12 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
                     "cv": scores.mean() * direction, "cv_std": scores.std(),
                     "train": metric_value(training, primary) * direction,
                     "baseline": None if baseline_score is None else baseline_score * direction,
+                    "duration": monotonic() - candidate_started,
+                    "cv_scores": (scores * direction).tolist(),
+                    "generalization_gap": metric_value(training, primary) - options[code][0],
+                    "transformed_features": int(
+                        pipeline[:(-2 if config.smote else -1)].transform(fit_x.iloc[:1]).shape[1]
+                    ),
                 })
             except ValueError as exc:
                 if len(codes) == 1:

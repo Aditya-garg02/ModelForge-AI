@@ -132,6 +132,15 @@ class ApiKey(Record, Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     digest: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+
+
+class RateBucket(Base):
+    __tablename__ = "rate_buckets"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    window: Mapped[int] = mapped_column(primary_key=True)
+    used: Mapped[int]
+    expires: Mapped[int] = mapped_column(index=True)
 
 
 class MonitoringEvent(Record, Base):

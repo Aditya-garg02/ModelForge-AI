@@ -2,7 +2,10 @@
 
 import argparse
 import json
+import logging
 from datetime import timedelta
+from threading import Event
+from time import time
 
 from sqlalchemy import delete, exists, func, select
 
@@ -10,7 +13,7 @@ from .auth import DEMO_ID
 from .db import SessionLocal
 from .models import (
     Activity, ApiKey, Dataset, DatasetVersion, Deployment, Experiment, ExperimentMetric,
-    Job, Model, ModelVersion, MonitoringEvent, Prediction, SessionToken, Workspace, utcnow,
+    Job, Model, ModelVersion, MonitoringEvent, Prediction, RateBucket, SessionToken, Workspace, utcnow,
 )
 
 
@@ -23,6 +26,10 @@ def retain(db, *, apply=False, guest_hours=48, telemetry_days=30, limit=100, now
         ~exists(select(Job.id).where(Job.workspace_id == Workspace.id, Job.status.in_(["queued", "running"]))),
     ).order_by(Workspace.created_at).limit(limit)))
     counts = {"expired_guest_workspaces": len(guests)}
+    expired_buckets = select(RateBucket.digest, RateBucket.window).where(RateBucket.expires < int(time())).limit(limit)
+    if apply:
+        for key, window in db.execute(expired_buckets).all():
+            db.execute(delete(RateBucket).where(RateBucket.digest == key, RateBucket.window == window))
     for model in (Prediction, MonitoringEvent, Activity):
         expired = select(model.id).where(model.created_at < now - timedelta(days=telemetry_days),
                                          model.workspace_id != DEMO_ID).order_by(model.created_at).limit(limit)
@@ -37,21 +44,45 @@ def retain(db, *, apply=False, guest_hours=48, telemetry_days=30, limit=100, now
     if not apply or not guests:
         return counts
 
-    experiments = select(Experiment.id).where(Experiment.workspace_id.in_(guests))
-    models = select(Model.id).where(Model.workspace_id.in_(guests))
-    datasets = select(Dataset.id).where(Dataset.workspace_id.in_(guests))
+    erase_workspaces(db, guests)
+    return counts
+
+
+def erase_workspaces(db, owners):
+    """Erase a bounded set of eligible owners in one caller-owned transaction."""
+    if not owners or DEMO_ID in owners:
+        raise ValueError("The public reference workspace cannot be erased.")
+    experiments = select(Experiment.id).where(Experiment.workspace_id.in_(owners))
+    models = select(Model.id).where(Model.workspace_id.in_(owners))
+    datasets = select(Dataset.id).where(Dataset.workspace_id.in_(owners))
     owned = (Prediction, MonitoringEvent, Deployment)
     for model in owned:
-        db.execute(delete(model).where(model.workspace_id.in_(guests)))
+        db.execute(delete(model).where(model.workspace_id.in_(owners)))
     db.execute(delete(ModelVersion).where(ModelVersion.model_id.in_(models)))
     db.execute(delete(ExperimentMetric).where(ExperimentMetric.experiment_id.in_(experiments)))
     for model in (Model, Experiment, Job):
-        db.execute(delete(model).where(model.workspace_id.in_(guests)))
+        db.execute(delete(model).where(model.workspace_id.in_(owners)))
     db.execute(delete(DatasetVersion).where(DatasetVersion.dataset_id.in_(datasets)))
     for model in (Dataset, Activity, ApiKey, SessionToken):
-        db.execute(delete(model).where(model.workspace_id.in_(guests)))
-    db.execute(delete(Workspace).where(Workspace.id.in_(guests)))
-    return counts
+        db.execute(delete(model).where(model.workspace_id.in_(owners)))
+    db.execute(delete(Workspace).where(Workspace.id.in_(owners)))
+
+
+def scheduled_cleanup(stop: Event, interval: int):
+    from sqlalchemy import text
+
+    logger = logging.getLogger(__name__)
+    while not stop.wait(interval):
+        try:
+            with SessionLocal.begin() as db:
+                if db.bind.dialect.name == "postgresql" and not db.scalar(
+                    text("SELECT pg_try_advisory_xact_lock(7730162)")
+                ):
+                    continue
+                result = retain(db, apply=True)
+            logger.info("%s", json.dumps({"event": "retention.completed", **result}))
+        except Exception as error:
+            logger.error("%s", json.dumps({"event": "retention.failed", "error_type": type(error).__name__}))
 
 
 def main():

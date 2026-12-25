@@ -42,10 +42,12 @@ function Curve({ title, points, first, second }: { title: string; points: object
 
 function ProbabilityCurves({ detail }: { detail: Experiment['detail'] }) {
   const [label, setLabel] = useState('')
+  const [threshold, setThreshold] = useState(0.5)
   const options = detail.probability_curves ?? []
   const chosen = options.find((item) => item.label === label) ?? options[0]
   const roc = chosen?.roc ?? detail.roc
   const pr = chosen?.pr ?? detail.pr
+  const adjusted = detail.threshold_analysis?.find((row) => Math.abs(row.threshold - threshold) < 0.001)
   if (!roc || !pr) return null
 
   const panels = [
@@ -56,6 +58,16 @@ function ProbabilityCurves({ detail }: { detail: Experiment['detail'] }) {
     chosen ? 'Each class is compared with all other classes combined.' :
       detail.positive_class ? `Positive class · ${detail.positive_class}` : undefined
   }>
+    {adjusted && <div className="stack mb-4">
+      <Field label={'Decision threshold · ' + threshold.toFixed(2)}><input type="range" min={0} max={1} step={0.05}
+        value={threshold} onChange={(event) => setThreshold(Number(event.target.value))}/></Field>
+      <Scores metrics={{precision: adjusted.precision, recall: adjusted.recall, f1: adjusted.f1}}/>
+      <DataTable columns={['Actual / predicted', 'Negative', 'Positive']} rows={[
+        ['Negative', ...adjusted.confusion[0]], ['Positive', ...adjusted.confusion[1]],
+      ]}/>
+      <p className="muted">Explores saved held-out outputs. Choose operational thresholds on separate validation data.
+        Probability calibration has not been established. Serving retains the fitted estimator's decision rule.</p>
+    </div>}
     {chosen && <div className="form-bar mb-4">
       <Field label="Class for probability curves"><select value={chosen.label} onChange={(event) => setLabel(event.target.value)}>
         {options.map((item) => <option key={item.label}>{item.label}</option>)}
@@ -81,6 +93,7 @@ type ShapResult = {
   summary: { feature: string; importance: number }[];
   waterfall: { feature: string; value: number; start: number; effect: number; end: number }[];
   dependence: { x: number; y: number }[]; partial: { x: number; y: number }[];
+  category_levels: Record<string, string[]>;
 }
 
 function ShapPanel({ exp }: { exp: Experiment }) {
@@ -93,7 +106,6 @@ function ShapPanel({ exp }: { exp: Experiment }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const valid = ['classification', 'regression'].includes(exp.task) && features.length <= 12
-    && Object.values(exp.schema).every((kind) => kind === 'number')
   if (!capability.data?.shap || account.guest || !valid) return null
   return <Panel title="SHAP explanations" description="Approximate feature contributions for a bounded sample of the saved dataset." className="stack">
     <div className="form-bar"><Field label="Dependence feature"><select value={feature} onChange={(event) => {
@@ -111,6 +123,9 @@ function ShapPanel({ exp }: { exp: Experiment }) {
       } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
     }}>{busy ? 'Computing explanations…' : 'Compute SHAP'}</Button></div>
     {error && <ErrorNotice error={error}/>}
+    {result?.category_levels[feature] && <p className="muted">Category positions · {
+      result.category_levels[feature].map((name, index) => index + ' = ' + name).join(' · ')
+    }. Contributions group each original input through its fitted transformations.</p>}
     {result && <>
       <p className="muted">{result.output} · {result.samples} samples</p>
       <div className="split equal"><Panel title="SHAP summary">
@@ -142,9 +157,13 @@ function Evaluation({ exp }: { exp: Experiment }) {
       <p className="muted">{Object.entries(exp.splits).map(([key, value]) => `${asLabel(key)}: ${value}`).join(' · ')} · {humanNumber(exp.duration)} seconds</p>
     </Panel>
     {Boolean(exp.leaderboard?.length) && <Panel title="Candidate model comparison" description={`Selection metric · ${asLabel(exp.primary_metric || '')}`}>
-      <DataTable columns={['Algorithm', 'Train', 'Cross-validation', 'Validation', 'Before tuning', 'Status']}
+      <DataTable columns={['Algorithm', 'Train', 'Cross-validation', 'Validation', 'Before tuning', 'Seconds', 'Train–validation gap', 'Transformed features', 'Status']}
         rows={exp.leaderboard!.map((item) => [asLabel(item.algorithm), humanNumber(item.train), humanNumber(item.cv),
-          humanNumber(item.validation), humanNumber(item.baseline), item.error || (item.algorithm === exp.algorithm ? 'Selected' : 'Evaluated')])}/>
+          humanNumber(item.validation), humanNumber(item.baseline), humanNumber(item.duration), humanNumber(item.generalization_gap),
+          humanNumber(item.transformed_features), item.error || (item.algorithm === exp.algorithm ? 'Selected' : 'Evaluated')])}/>
+      <p className="muted">A positive gap can indicate overfitting. Feature count describes transformed input size. Interpret both alongside the metric and model family.</p>
+      {exp.leaderboard!.some((row) => row.cv_scores) && <DataTable columns={['Algorithm', 'Fold scores']} rows={
+        exp.leaderboard!.filter((row) => row.cv_scores).map((row) => [asLabel(row.algorithm), row.cv_scores!.map(humanNumber).join(' · ')])}/>}
     </Panel>}
     {Boolean(exp.learning_curve?.length && exp.learning_curve.length > 1) && <Panel title="Learning curve"
       description={`Training and fixed validation scores · ${asLabel(exp.primary_metric || '')}`}>

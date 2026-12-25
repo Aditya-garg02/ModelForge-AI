@@ -1,6 +1,7 @@
 import json
 import logging
 from contextlib import asynccontextmanager
+from threading import Event, Thread
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -15,6 +16,7 @@ from .db import SessionLocal
 from .models import Job, utcnow
 from .routes import accounts, data, experiments, models
 from .services import seed_demo
+from .retention import scheduled_cleanup
 
 logger = logging.getLogger(__name__)
 
@@ -34,7 +36,18 @@ async def lifespan(_):
             await run_in_threadpool(install_demo_bundle, settings().demo_bundle)
         else:
             await run_in_threadpool(seed_demo)
-    yield
+    stop = Event()
+    cleanup = None
+    if settings().automatic_retention:
+        cleanup = Thread(target=scheduled_cleanup, args=(stop, settings().retention_interval_seconds),
+                         daemon=True, name="retention")
+        cleanup.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        if cleanup is not None:
+            await run_in_threadpool(cleanup.join, 10)
 
 
 class BodyLimit:

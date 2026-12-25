@@ -53,7 +53,7 @@ export function DataTable({ columns, rows, sortable = false }: {
       String(a ?? '').localeCompare(String(b ?? ''))
     return sort.ascending ? difference : -difference
   }) : rows
-  return <div className="table-scroll"><table><thead><tr>{columns.map((column, index) => <th key={column} scope="col"
+  return <div className="table-scroll" role="region" aria-label="Scrollable data table" tabIndex={0}><table><thead><tr>{columns.map((column, index) => <th key={column} scope="col"
     aria-sort={sortable && sort?.index === index ? sort.ascending ? 'ascending' : 'descending' : undefined}>
     {sortable ? <button type="button" className="icon-clean" onClick={() => setSort({
       index, ascending: sort?.index === index ? !sort.ascending : true,

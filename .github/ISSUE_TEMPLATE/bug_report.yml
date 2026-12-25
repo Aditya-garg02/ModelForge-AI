@@ -1,0 +1,19 @@
+name: Bug report
+description: Report reproducible application behavior
+body:
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Include the page, action, expected behavior and actual behavior. Use public sample data.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and logs
+      description: Include profile and browser. Remove credentials, tokens and private dataset values.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Relevant screenshots or errors

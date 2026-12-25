@@ -10,7 +10,7 @@ import { DistributionChart } from './data'
 import { ExperimentSelect, Scores } from './experiments'
 
 type Deploy = { id: string; name: string; version: number; experiment_id: string; active: boolean }
-type ApiKey = { id: string; name: string; created_at: string }
+type ApiKey = { id: string; name: string; created_at: string; expires_at: string | null }
 type MonitoringSnapshot = { id: string; created_at: string; threshold: number; alerts: string[]; sample: number }
 type Monitor = {
   predictions: number; latency_ms: number; error_rate: number; sample: number; labelled: number; performance: Metric | null
@@ -98,6 +98,7 @@ export function DeploymentCenter() {
   const models = useResource<RegisteredModel[]>('/models')
   const deployments = useResource<Deploy[]>('/deployments')
   const keys = useResource<ApiKey[]>('/keys')
+  const history = useResource<{id: string; action: string; subject: string; time: string}[]>('/activity')
   const [params] = useSearchParams()
   const [version, setVersion] = useState(params.get('version') || '')
   const [keyName, setKeyName] = useState('')
@@ -138,6 +139,9 @@ export function DeploymentCenter() {
       <div className="segmented">{Object.keys(examples).map((item) => <button key={item} aria-pressed={item === language}
         onClick={() => setLanguage(item)}>{item}</button>)}</div>
       <pre className="code-block">{examples[language]}</pre>
+      <Button size="small" disabled={pending} onClick={() => run(
+        () => navigator.clipboard.writeText(examples[language]), 'Inference example copied',
+      )}>Copy inference example</Button>
       <DataTable columns={['Method', 'Route']} rows={['info', 'schema', 'health', 'predict', 'batch'].map((suffix) =>
         [['info', 'schema', 'health'].includes(suffix) ? 'GET' : 'POST', '/' + suffix])}/>
     </Panel>}</div>
@@ -152,10 +156,18 @@ export function DeploymentCenter() {
         <Button disabled={pending} type="submit"><KeyRound size={15}/> Create key</Button></form>
       {secret && <div className="stack"><p className="notice">Copy this key now. It appears once.</p><pre className="code-block">{secret}</pre>
         <Button size="small" onClick={() => setSecret('')}>Hide key</Button></div>}
-      {keys.data?.length ? <DataTable columns={['Key', 'Action']} rows={keys.data.map((key) => [key.name,
+      <p className="muted">New keys expire after 30 days. Guest keys also require an unexpired guest session.</p>
+      {keys.data?.length ? <DataTable columns={['Key', 'Expires', 'Action']} rows={keys.data.map((key) => [key.name,
+        key.expires_at ? new Date(key.expires_at).toLocaleString() : 'Legacy key · revoke and replace',
         <Button key={key.id} size="small" variant="destructive" disabled={pending} onClick={() =>
           run(() => request('/keys/' + key.id, token, json('DELETE')), 'Key revoked')}>Revoke</Button>])}/> :
         <Empty title="No API keys"/>}
+    </Panel>
+    <Panel title="Deployment and model history" className="mt-4">
+      {history.isError && <ErrorNotice error={history.error.message}/>}
+      <DataTable columns={['Time', 'Action', 'Subject']} rows={(history.data || []).filter((row) =>
+        row.action.startsWith('deployment.') || row.action.startsWith('model.') || row.action.startsWith('key.')
+      ).map((row) => [new Date(row.time).toLocaleString(), asLabel(row.action), row.subject])}/>
     </Panel></div>
   </>
 }

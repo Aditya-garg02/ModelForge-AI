@@ -1,10 +1,8 @@
 import hashlib
 import re
-from collections import defaultdict, deque
 from datetime import timedelta
 from secrets import token_urlsafe
-from threading import Lock
-from time import monotonic
+from time import time
 
 from argon2 import PasswordHasher
 from fastapi import Depends, HTTPException, Request
@@ -12,15 +10,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .db import get_db
-from .models import SessionToken, Workspace, utcnow
+from .db import SessionLocal, get_db
+from .models import RateBucket, SessionToken, Workspace, utcnow
 
 bearer = HTTPBearer(auto_error=False)
 passwords = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 email_pattern = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 DEMO_ID = "00000000000000000000000000000001"
-_limits: dict[tuple, deque[tuple[float, int]]] = defaultdict(deque)
-_limit_lock = Lock()
 
 
 def digest(token: str) -> str:
@@ -36,20 +32,29 @@ def grant(db, workspace):
 
 
 def rate_limit(key, requests: int, seconds=60, *, weight=1):
-    now = monotonic()
-    with _limit_lock:
-        if len(_limits) >= 4096:
-            for item, timestamps in list(_limits.items()):
-                if not timestamps or now - timestamps[-1][0] >= 3600:
-                    _limits.pop(item, None)
-            if len(_limits) >= 4096 and key not in _limits:
-                raise HTTPException(429, "Rate limit exceeded. Try again later.")
-        events = _limits[key]
-        while events and now - events[0][0] >= seconds:
-            events.popleft()
-        if sum(value for _, value in events) + weight > requests:
-            raise HTTPException(429, "Rate limit exceeded. Try again later.", headers={"Retry-After": str(seconds)})
-        events.append((now, weight))
+    """Atomically reserve a weighted fixed-window quota in the shared datastore."""
+    from sqlalchemy.dialects.postgresql import insert as postgres_insert
+    from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+    if weight < 1 or requests < 1 or seconds < 1:
+        raise ValueError("Rate limit values must be positive.")
+    now = int(time())
+    window = now // seconds
+    expires = (window + 1) * seconds
+    identifier = digest(repr((key, seconds)))
+    accepted = None
+    if weight <= requests:
+        with SessionLocal.begin() as db:
+            insert = postgres_insert if db.bind.dialect.name == "postgresql" else sqlite_insert
+            statement = insert(RateBucket).values(digest=identifier, window=window, used=weight, expires=expires)
+            statement = statement.on_conflict_do_update(
+                index_elements=[RateBucket.digest, RateBucket.window],
+                set_={"used": RateBucket.used + weight},
+                where=RateBucket.used + weight <= requests,
+            ).returning(RateBucket.used)
+            accepted = db.scalar(statement)
+    if accepted is None:
+        raise HTTPException(429, "Rate limit exceeded. Try again later.", headers={"Retry-After": str(expires - now)})
 
 
 def client_key(request: Request, name: str):

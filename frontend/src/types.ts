@@ -8,7 +8,8 @@ export type Dataset = {
 }
 export type Metric = Record<string, number | null>
 export type Candidate = { algorithm: string; validation?: number; cv?: number; train?: number;
-  cv_std?: number; baseline?: number | null; error?: string }
+  cv_std?: number; baseline?: number | null; error?: string; duration?: number; cv_scores?: number[];
+  generalization_gap?: number; transformed_features?: number }
 export type Experiment = {
   id: string; name: string; task: string; algorithm: string; demo: boolean; created_at: string; duration: number
   dataset_version_id: string; metrics: Metric; schema: Record<string, Column['kind']>
@@ -16,6 +17,7 @@ export type Experiment = {
   leaderboard?: Candidate[]; detail: { labels?: string[]; confusion?: number[][]; points?: Record<string, number>[];
     roc?: { x: number; y: number }[]; pr?: { x: number; y: number }[];
     positive_class?: string;
+    threshold_analysis?: { threshold: number; precision: number; recall: number; f1: number; confusion: number[][] }[];
     probability_curves?: { label: string; roc_auc: number; average_precision: number;
       roc: { x: number; y: number }[]; pr: { x: number; y: number }[] }[];
     classification?: Record<string, Scalar>[]; groups?: { name: string; count: number }[] }

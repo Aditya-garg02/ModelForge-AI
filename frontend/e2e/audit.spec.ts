@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test'
 
 const pages = [
   ['Overview', 'workspace'], ['Dataset Studio', 'dataset-studio'], ['Data Explorer', 'data-explorer'],
-  ['Preprocessing Studio', 'preprocessing-studio'], ['Feature Engineering', ''], ['Model Training', ''],
+  ['Preprocessing Studio', 'preprocessing-studio'], ['Feature Engineering', 'feature-engineering'], ['Model Training', 'model-training'],
   ['AutoML Studio', 'automl-studio'], ['Hyperparameter Optimization', ''], ['Model Evaluation', ''],
   ['Explainable AI', 'explainable-ai'], ['Experiment Tracker', 'experiment-tracker'], ['Model Registry', 'model-registry'],
-  ['Prediction Studio', 'prediction-studio'], ['Deployment Center', ''], ['Model Monitoring', ''], ['Reports', ''],
+  ['Prediction Studio', 'prediction-studio'], ['Deployment Center', 'deployment-center'], ['Model Monitoring', 'monitoring'], ['Reports', ''],
   ['ML Learning Lab', 'learning-lab'], ['Documentation', ''], ['Settings', ''],
 ] as const
 
@@ -30,10 +30,11 @@ for (const device of [{ mode: 'desktop', width: 1440, height: 1000 }, { mode: 'm
       await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
       expect(await page.evaluate(() => document.documentElement.scrollWidth), title).toBe(device.width)
       if (!process.env.MF_CAPTURE || device.mode !== 'desktop' || !screenshot || screenshot === 'workspace') continue
-      if (title === 'Preprocessing Studio' || title === 'AutoML Studio') {
+      if (title === 'Preprocessing Studio' || title === 'Feature Engineering' || title === 'AutoML Studio') {
         const dataset = page.getByRole('combobox', { name: 'Dataset', exact: true })
         await dataset.selectOption({ label: 'Iris · v1 · sample' })
-        if (title === 'Preprocessing Studio') {
+        if (title === 'Preprocessing Studio' || title === 'Feature Engineering') {
+          if (title === 'Feature Engineering') await page.getByLabel('Feature selector', { exact: true }).selectOption('kbest')
           await page.getByRole('button', { name: 'Preview preprocessing' }).click()
           await expect(page.getByText('Output shape')).toBeVisible()
         } else {

@@ -13,10 +13,10 @@ from urllib.request import Request, urlopen
 IRIS = {"sepal length (cm)": 5.1, "sepal width (cm)": 3.5, "petal length (cm)": 1.4, "petal width (cm)": .2}
 
 
-def request(url, method="GET", body=None, headers=None):
+def request(url, method="GET", body=None, headers=None, timeout=10):
     data = json.dumps(body).encode() if body is not None else None
     options = {**(headers or {}), **({"Content-Type": "application/json"} if data is not None else {})}
-    with urlopen(Request(url, data=data, method=method, headers=options), timeout=10) as response:
+    with urlopen(Request(url, data=data, method=method, headers=options), timeout=timeout) as response:
         result = response.read()
         return json.loads(result) if response.headers.get_content_type() == "application/json" else result
 
@@ -68,7 +68,7 @@ def audit(args):
         })
         reference = next(iter(IRIS))
         explanation = request(api + f"/experiments/{demo['id']}/shap?" + urlencode({"feature": reference}),
-                              headers={"Authorization": "Bearer " + account["token"]})
+                              headers={"Authorization": "Bearer " + account["token"]}, timeout=120)
         assert explanation["samples"] > 0
         assert abs(explanation["waterfall"][-1]["end"] - explanation["prediction"]) < 1e-5
         print("Numeric SHAP contributions sum to the predicted output", flush=True)
@@ -98,7 +98,8 @@ def audit(args):
     print(f"{worker} trained a SMOTE classifier and saved status, metrics, and model bytes in PostgreSQL", flush=True)
 
     def verify_app_persistence():
-        wait_until(lambda: request(api + "/health")["database"] == "connected", "PostgreSQL and API restart")
+        wait_until(lambda: request(api + "/health")["database"] == "connected", "PostgreSQL and API restart",
+                   timeout=240 if args.portfolio else 90)
         assert any(item["id"] == dataset["id"] for item in app("/datasets"))
         assert any(item["id"] == registered["id"] for item in app("/models"))
         assert hashlib.sha256(app(f"/experiments/{exp_id}/artifact")).hexdigest() == artifact_checksum

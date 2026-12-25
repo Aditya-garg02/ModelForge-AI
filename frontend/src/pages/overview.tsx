@@ -44,6 +44,23 @@ export default function OverviewPage() {
       <Button asChild><Link to="training"><FlaskConical size={16}/> New experiment</Link></Button><UploadLink/>
     </PageHeading>
     {view.isError && <ErrorNotice error={view.error.message}/>}
+    <Panel title="Guided demo" className="mb-4" description="Run the workspace with public sample data. Each step uses your real session and saved experiments.">
+      <div className="split equal">{[
+        ['iris', 'Classification', 'Predict an Iris species from flower measurements. Choose Logistic Regression and target.'],
+        ['diabetes', 'Regression', 'Predict the numeric Diabetes sample target. Choose Ridge Regression and target.'],
+      ].map(([source, label, description]) => {
+        const dataset = datasets.data?.find((row) => row.source === source && row.demo)
+        return <div key={source} className="stack"><strong>{label}</strong><p className="muted">{description}</p>
+          {dataset && <div className="actions">
+            <Button asChild><Link to={'datasets?dataset=' + dataset.id}>1. Inspect sample</Link></Button>
+            <Button asChild><Link to={'training?dataset=' + dataset.version_id}>2. Configure training</Link></Button>
+          </div>}
+          <p className="muted">Open evaluation when training completes, register the model, then use Try prediction.
+            Deployment Center activates your version. Model Monitoring records its actual prediction traffic.</p>
+        </div>
+      })}</div>
+      <p className="muted mt-3">Use Settings to reset your guest workspace after completing the demo.</p>
+    </Panel>
     <div className="stats-grid">{cards.map(([title, key, route, tone, Icon, description]) =>
       <Link to={route} className="panel stat" key={key}><div className="stat-header"><span className={`metric-icon ${tone}`}><Icon size={17}/></span><ChevronRight size={15} className="stat-chevron"/></div>
         <div className="stat-label">{title}</div><strong className="stat-number">{view.isPending ? '·' : humanNumber(view.data?.counts[key])}</strong>

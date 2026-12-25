@@ -7,6 +7,7 @@ import { asLabel, download, errorText, fileBody, humanNumber, json, request, use
 import { useToast } from '../components/toast'
 import { Badge, Button, DataTable, Empty, ErrorNotice, Field, PageHeading, Panel, Skeleton, cx } from '../components/ui'
 import type { Dataset, Scalar } from '../types'
+import { QualityPanel } from '../components/quality'
 
 const DistributionPlot = lazy(() => import('../components/distribution-plot'))
 
@@ -35,6 +36,10 @@ export function DatasetStudio() {
   const versions = useResource<Dataset[]>(`/datasets/${selected?.id}/versions`, Boolean(selected))
   const data = versions.data?.find((row) => row.version_id === version) || selected
   const [confirm, setConfirm] = useState(false)
+  const [compareVersion, setCompareVersion] = useState('')
+  const comparison = useResource<{ rows_delta: number; missing_delta: number; duplicate_delta: number;
+    added_columns: string[]; removed_columns: string[]; type_changes: {column: string; before: string; after: string}[] }>(
+    '/datasets/versions/' + data?.version_id + '/compare/' + compareVersion, Boolean(data && compareVersion))
 
   async function action(work: () => Promise<unknown>, success?: string) {
     setPending(true); setError('')
@@ -74,7 +79,7 @@ export function DatasetStudio() {
           datasets.data.length ? <div className="dataset-list">{datasets.data.map((item) =>
             <button type="button" className="dataset-option" aria-pressed={selected?.id === item.id} key={item.id} onClick={() => {
               setParams({ dataset: item.id }); setVersion(''); setConfirm(false)
-              setLabel(undefined)
+              setLabel(undefined); setCompareVersion('')
             }}><span className="metric-icon violet"><Database size={15}/></span><span><strong>{item.name}</strong>
               <small>{humanNumber(item.profile.rows)} rows · {item.profile.column_count} columns</small></span>
               <Badge tone={item.demo ? 'violet' : 'neutral'}>{item.demo ? 'Sample' : 'v' + item.version}</Badge></button>)}</div> :
@@ -120,7 +125,19 @@ export function DatasetStudio() {
       </div>}
     </Panel>
     <Panel title="Column profile"><DataTable sortable columns={['Column', 'Type', 'Missing', 'Unique']} rows={data.profile.columns.map((item) =>
-      [item.name, asLabel(item.kind), item.missing, item.unique])}/></Panel></div> : <Panel><Empty title="Select a dataset"/></Panel>}</div>
+      [item.name, asLabel(item.kind), item.missing, item.unique])}/></Panel>
+    <QualityPanel key={data.version_id + data.target} version={data.version_id} target={data.target}/>
+    {Boolean(versions.data && versions.data.length > 1) && <Panel title="Compare dataset versions" className="stack">
+      <Field label="Compare against version"><select value={compareVersion} onChange={(event) => setCompareVersion(event.target.value)}>
+        <option value="">Choose an earlier version</option>{versions.data?.filter((row) => row.version_id !== data.version_id).map((row) =>
+          <option key={row.version_id} value={row.version_id}>Version {row.version}</option>)}
+      </select></Field>
+      {comparison.isError && <ErrorNotice error={comparison.error.message}/>}
+      {comparison.data && <><p>Rows {comparison.data.rows_delta >= 0 ? '+' : ''}{comparison.data.rows_delta} · Missing {comparison.data.missing_delta} · Duplicates {comparison.data.duplicate_delta}</p>
+        <p>Added columns · {comparison.data.added_columns.join(', ') || 'None'}</p>
+        <p>Removed columns · {comparison.data.removed_columns.join(', ') || 'None'}</p>
+        {comparison.data.type_changes.map((change) => <p key={change.column}>{change.column} · {change.before} → {change.after}</p>)}</>}
+    </Panel>}</div> : <Panel><Empty title="Select a dataset"/></Panel>}</div>
     {data && <Panel className="mt-4" title="Dataset preview" description="First 12 rows"><DataTable
       columns={data.profile.columns.map((item) => item.name)} rows={data.profile.preview.map((row) =>
         data.profile.columns.map(({ name }) => row[name] == null ? '—' : String(row[name])))}/></Panel>}

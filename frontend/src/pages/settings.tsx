@@ -34,6 +34,8 @@ export function SettingsPage() {
   const [name, setName] = useState(account.name)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [confirmation, setConfirmation] = useState('')
+  const [password, setPassword] = useState('')
   async function rename(event: FormEvent) {
     event.preventDefault(); setPending(true); setError('')
     try {
@@ -54,6 +56,24 @@ export function SettingsPage() {
           try { await signOut() } catch (err) { setError(errorText(err)) }
         }}>Sign out</Button></div></>}
     </Panel></div>
+    <Panel className="mt-4" title={account.guest ? 'Reset guest workspace' : 'Delete account and workspace'}
+      description="Permanently removes your uploads, models, deployments, predictions, keys, and account. Cancel active training first.">
+      <form className="stack" onSubmit={async (event) => {
+        event.preventDefault(); setPending(true); setError('')
+        try {
+          await request('/auth/workspace', token, json('DELETE', { confirmation, password: account.guest ? null : password }))
+          await signOut()
+        } catch (err) { setError(errorText(err)) } finally { setPending(false) }
+      }}>
+        <Field label={'Type workspace name to confirm · ' + account.name}><input required value={confirmation}
+          autoComplete="off" onChange={(event) => setConfirmation(event.target.value)}/></Field>
+        {!account.guest && <Field label="Current password"><input type="password" required value={password}
+          autoComplete="current-password" onChange={(event) => setPassword(event.target.value)}/></Field>}
+        <Button type="submit" variant="destructive" disabled={pending || confirmation !== account.name}>
+          {account.guest ? 'Permanently reset guest workspace' : 'Permanently delete my account'}
+        </Button>
+      </form>
+    </Panel>
   </>
 }
 

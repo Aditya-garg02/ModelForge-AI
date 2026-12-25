@@ -1,5 +1,6 @@
 import csv
 from collections import Counter
+from datetime import UTC, timedelta
 
 import pandas as pd
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
@@ -19,7 +20,7 @@ from ..models import (
     ApiKey, Dataset, DatasetVersion, Deployment, Experiment, Model, ModelVersion, MonitoringEvent, Prediction,
     SessionToken, Workspace, utcnow,
 )
-from ..schemas import AliasUpdate, BatchFeatures, Features, LabelInput, NameInput, RegisterModel
+from ..schemas import AliasUpdate, ApiKeyInput, BatchFeatures, Features, LabelInput, RegisterModel
 from ..services import activity
 from .experiments import get_experiment
 
@@ -96,6 +97,7 @@ def set_alias(version_id: str, body: AliasUpdate, space: Workspace = Depends(wor
         db.execute(update(ModelVersion).where(ModelVersion.model_id == model.id, ModelVersion.alias == body.alias)
                    .values(alias=None))
     version.alias = body.alias
+    activity(db, space.id, "model.alias_changed", model.name + " · " + (body.alias or "unassigned"))
     db.commit()
     return registry_item(db, model)
 
@@ -106,6 +108,7 @@ def delete_model(model_id: str, space: Workspace = Depends(workspace), db: Sessi
     db.execute(update(Deployment).where(Deployment.model_version_id.in_(
         select(ModelVersion.id).where(ModelVersion.model_id == model.id))).values(active=False))
     model.deleted = True
+    activity(db, space.id, "model.retired", model.name)
     db.commit()
 
 
@@ -190,27 +193,30 @@ def deactivate(identifier: str, space: Workspace = Depends(workspace), db: Sessi
     if record is None:
         raise HTTPException(404, "Deployment not found.")
     record.active = False
+    activity(db, space.id, "deployment.deactivated", record.id)
     db.commit()
 
 
 @router.get("/keys")
 def keys(space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
-    return [{"id": key.id, "name": key.name, "created_at": key.created_at}
+    return [{"id": key.id, "name": key.name, "created_at": key.created_at, "expires_at": key.expires_at}
             for key in db.scalars(select(ApiKey).where(ApiKey.workspace_id == space.id))]
 
 
 @router.post("/keys", status_code=201)
-def create_key(body: NameInput, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def create_key(body: ApiKeyInput, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     from secrets import token_urlsafe
 
     rate_limit(("api-keys", space.id), 10)
     if db.scalar(select(func.count()).select_from(ApiKey).where(ApiKey.workspace_id == space.id)) >= 10:
         raise HTTPException(409, "Revoke an existing key before creating another.")
     secret = f"mf_{token_urlsafe(32)}"
-    key = ApiKey(workspace_id=space.id, name=body.name, digest=digest(secret))
+    key = ApiKey(workspace_id=space.id, name=body.name, digest=digest(secret),
+                 expires_at=utcnow() + timedelta(days=body.expires_days))
     db.add(key)
+    activity(db, space.id, "key.created", body.name)
     db.commit()
-    return {"id": key.id, "key": secret}
+    return {"id": key.id, "key": secret, "expires_at": key.expires_at}
 
 
 @router.delete("/keys/{key_id}", status_code=204)
@@ -219,12 +225,15 @@ def delete_key(key_id: str, space: Workspace = Depends(workspace), db: Session =
     if key is None:
         raise HTTPException(404, "API key not found.")
     db.delete(key)
+    activity(db, space.id, "key.revoked", key.name)
     db.commit()
 
 
 def deployed(identifier, key, db):
     api_key = db.scalar(select(ApiKey).where(ApiKey.digest == digest(key))) if key and len(key) <= 128 else None
-    if api_key is None:
+    if api_key is None or api_key.expires_at is not None and (
+        api_key.expires_at.replace(tzinfo=UTC) if api_key.expires_at.tzinfo is None else api_key.expires_at
+    ) <= utcnow():
         raise HTTPException(401, "A valid X-API-Key is required.")
     owner = db.get(Workspace, api_key.workspace_id)
     if owner.user_id is None and not db.scalar(select(SessionToken.id).where(

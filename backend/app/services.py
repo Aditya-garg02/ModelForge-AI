@@ -6,7 +6,7 @@ from threading import Lock
 from time import monotonic
 
 import joblib
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 
 from datasets.catalog import sample
 from ml_engine.data import clean, decode, encode, load_frame, numeric_columns, profile
@@ -41,6 +41,8 @@ def activity(db, workspace_id, action, subject):
 
 def dataset_from_bytes(db, owner_id, filename, data, source=None, dataset=None):
     config = settings()
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(7730161)"))
     frame = load_frame(filename, data, config.max_rows, config.max_columns)
     encoded = encode(frame)
     if len(encoded) > config.max_upload_mb * 5 * 1024 * 1024:
@@ -111,6 +113,12 @@ def run_job(job_id, mirror_tracking=True):
         if artifact.tell() > 24 * 1024 * 1024:
             raise ValueError("The model exceeds the 24 MiB artifact budget.")
         with SessionLocal.begin() as db:
+            if db.bind.dialect.name == "postgresql":
+                db.execute(text("SELECT pg_advisory_xact_lock(7730161)"))
+            stored = db.scalar(select(func.coalesce(func.sum(func.length(Experiment.artifact)), 0)).where(
+                Experiment.workspace_id == owner))
+            if stored + artifact.tell() > settings().max_artifact_storage_mb * 1024 * 1024:
+                raise ValueError("The workspace has reached its model artifact storage budget.")
             completed = db.execute(update(Job).where(Job.id == job_id, Job.status == "running",
                                    Job.cancel_requested.is_(False)).values(status="completed", finished_at=utcnow()))
             if not completed.rowcount:

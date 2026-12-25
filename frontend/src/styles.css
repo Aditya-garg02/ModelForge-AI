@@ -28,7 +28,7 @@ button,input,select,textarea{font:inherit}
 .workspace-name small,.workspace-chevron{color:var(--muted);margin-top:3px}
 .side-nav{flex:1;overflow:auto;padding:0 11px 8px;scrollbar-width:thin;scrollbar-color:var(--stroke) transparent}
 .nav-group{margin:12px 0 18px}
-.nav-group p{margin:0 0 6px 9px;color:var(--subtle);font-weight:700;text-transform:uppercase;letter-spacing:.09em;font-size:.68rem}
+.nav-group p{margin:0 0 6px 9px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.09em;font-size:.68rem}
 .nav-group a{display:flex;align-items:center;gap:10px;padding:7px 8px;border:1px solid transparent;border-radius:7px;color:var(--muted);font-size:.81rem;font-weight:510;line-height:1.25;min-height:34px;white-space:nowrap}
 .nav-group a svg{flex:none}
 .nav-group a:hover{background:var(--surface-high);color:var(--text)}

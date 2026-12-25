@@ -26,6 +26,8 @@ services:
         value: '50'
       - key: MF_MAX_DATASET_STORAGE_MB
         value: '16'
+      - key: MF_MAX_ARTIFACT_STORAGE_MB
+        value: '32'
       - key: MF_MAX_PREDICTION_ROWS_PER_MINUTE
         value: '1000'
       - key: MF_MAX_ACTIVE_REQUESTS

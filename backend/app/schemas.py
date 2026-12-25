@@ -83,6 +83,15 @@ class NameInput(BaseModel):
     name: str = Field(min_length=1, max_length=100)
 
 
+class ApiKeyInput(NameInput):
+    expires_days: int = Field(30, ge=1, le=90)
+
+
+class EraseWorkspace(BaseModel):
+    confirmation: str = Field(max_length=100)
+    password: str | None = Field(None, max_length=128)
+
+
 class LabelInput(BaseModel):
     model_config = ConfigDict(allow_inf_nan=False)
     label: StrictStr | StrictFloat | StrictInt

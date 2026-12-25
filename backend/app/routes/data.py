@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from datasets.catalog import CATALOG, listing, sample
 from ml_engine.data import decode, explore, numeric_columns, spreadsheet_csv
 from ml_engine.preprocessing import pipeline_for, standardize_frame
+from ml_engine.quality import assess, compare_versions
 
 from ..auth import DEMO_ID, rate_limit, workspace
 from ..config import settings
@@ -210,3 +211,32 @@ def preview(body: TrainingConfig, space: Workspace = Depends(workspace), db: Ses
                 and not body.drop_duplicates else None, "preview": transformed[:8, :16].round(4).tolist()}
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/versions/{version_id}/quality")
+def quality(version_id: str, target: str | None = None, report: bool = False,
+            space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+    import json
+    from fastapi.responses import Response
+
+    rate_limit(("quality", space.id), 30)
+    version, dataset = get_version(db, version_id, space.id)
+    try:
+        result = assess(decode(version.data), target or dataset.target)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if report:
+        return Response(json.dumps(result, allow_nan=False, indent=2), media_type="application/json",
+                        headers={"Content-Disposition": f"attachment; filename=quality-{version.id}.json"})
+    return result
+
+
+@router.get("/versions/{version_id}/compare/{other_id}")
+def comparison(version_id: str, other_id: str, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+    rate_limit(("quality", space.id), 30)
+    after, dataset = get_version(db, version_id, space.id)
+    before, previous = get_version(db, other_id, space.id)
+    if dataset.id != previous.id:
+        raise HTTPException(422, "Choose two versions of the same dataset.")
+    return {"before_version": before.version, "after_version": after.version,
+            **compare_versions(decode(before.data), decode(after.data))}

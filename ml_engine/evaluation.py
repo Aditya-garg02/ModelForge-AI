@@ -39,6 +39,15 @@ def probability_evaluation(pipeline, x, y, include_curves):
     if include_curves and evaluated:
         if len(classes) == 2:
             detail = {"positive_class": classes[1], **{key: evaluated[0][key] for key in ("roc", "pr")}}
+            truth = np.asarray(y) == classes[1]
+            detail["threshold_analysis"] = [
+                {"threshold": float(threshold),
+                 "precision": metrics.precision_score(truth, probabilities[:, 1] >= threshold, zero_division=0),
+                 "recall": metrics.recall_score(truth, probabilities[:, 1] >= threshold, zero_division=0),
+                 "f1": metrics.f1_score(truth, probabilities[:, 1] >= threshold, zero_division=0),
+                 "confusion": metrics.confusion_matrix(truth, probabilities[:, 1] >= threshold, labels=[False, True])}
+                for threshold in np.linspace(0, 1, 21)
+            ]
         else:
             detail = {"probability_curves": evaluated}
     return aggregate, detail

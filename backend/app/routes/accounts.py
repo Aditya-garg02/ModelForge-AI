@@ -1,14 +1,15 @@
 from argon2.exceptions import VerifyMismatchError
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..auth import client_key, email_pattern, grant, passwords, rate_limit, session_token, workspace
 from ..config import settings
 from ..db import get_db
-from ..models import SessionToken, User, Workspace
-from ..schemas import Credentials, NameInput
+from ..models import Job, SessionToken, User, Workspace
+from ..schemas import Credentials, EraseWorkspace, NameInput
+from ..retention import erase_workspaces
 
 router = APIRouter(prefix="/auth", tags=["Accounts"])
 
@@ -76,4 +77,25 @@ def rename(body: NameInput, space: Workspace = Depends(workspace), db: Session =
 @router.delete("/session", status_code=204)
 def logout(token: SessionToken = Depends(session_token), db: Session = Depends(get_db)):
     db.delete(token)
+    db.commit()
+
+
+@router.delete("/workspace", status_code=204)
+def erase(body: EraseWorkspace, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+    rate_limit(("erase", space.id), 5, 300)
+    if body.confirmation != space.name:
+        raise HTTPException(422, "Type the workspace name to confirm permanent deletion.")
+    user = db.get(User, space.user_id) if space.user_id else None
+    if user is not None:
+        try:
+            passwords.verify(user.password_hash, body.password or "")
+        except VerifyMismatchError as exc:
+            raise HTTPException(401, "Confirm your current password to delete the account.") from exc
+    if db.bind.dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(7730161)"))
+    if db.scalar(select(Job.id).where(Job.workspace_id == space.id, Job.status.in_(["queued", "running"])).limit(1)):
+        raise HTTPException(409, "Cancel active jobs and wait for them to finish before deleting this workspace.")
+    erase_workspaces(db, [space.id])
+    if user is not None:
+        db.delete(user)
     db.commit()

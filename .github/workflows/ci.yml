@@ -66,6 +66,8 @@ jobs:
       - run: docker compose -p modelforge-ci --profile full up --detach --build --wait --wait-timeout 180
       - run: docker compose -p modelforge-ci --profile full exec -T backend python -m alembic check
       - run: python infrastructure/compose_smoke.py --project modelforge-ci
+      - run: python infrastructure/database_backup.py --project modelforge-ci --verify-restore
+      - run: python infrastructure/verify_worker_recovery.py --project modelforge-ci
       - if: failure()
         run: docker compose -p modelforge-ci --profile full logs --tail 100
       - if: always()

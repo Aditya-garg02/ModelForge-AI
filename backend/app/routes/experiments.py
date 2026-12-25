@@ -1,7 +1,7 @@
 import logging
 from datetime import UTC
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, text, update
 from sqlalchemy.orm import Session
 
@@ -55,6 +55,14 @@ def pack_job(db, job):
 @router.get("/algorithms")
 def algorithms():
     return {"tasks": catalog(), "metrics": METRICS}
+
+
+@router.get("/activity")
+def audit_activity(limit: int = Query(50, ge=1, le=100), space: Workspace = Depends(workspace),
+                   db: Session = Depends(get_db)):
+    rows = db.scalars(select(Activity).where(Activity.workspace_id == space.id)
+                      .order_by(Activity.created_at.desc(), Activity.id.desc()).limit(limit))
+    return [{"id": row.id, "action": row.action, "subject": row.subject, "time": row.created_at} for row in rows]
 
 
 def submit(db, space, config):

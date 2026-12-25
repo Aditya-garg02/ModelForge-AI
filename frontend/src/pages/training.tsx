@@ -7,6 +7,7 @@ import { useToast } from '../components/toast'
 import { Badge, Button, DataTable, Empty, ErrorNotice, Field, PageHeading, Panel, Skeleton } from '../components/ui'
 import type { Job, Scalar } from '../types'
 import { DatasetSelect } from './data'
+import type { Quality } from '../components/quality'
 
 type Kind = 'training' | 'automl' | 'optimization' | 'preprocessing' | 'features'
 type Algorithm = { id: string; name: string; params: Record<string, (string | number)[]>; class_weight: boolean }
@@ -50,6 +51,8 @@ export function TrainingPage({ kind }: { kind: Kind }) {
   const chosen = datasets.data?.find((item) => item.version_id === dataset)
   const supervised = ['classification', 'regression'].includes(task)
   const selectedTarget = target || (chosen?.profile.columns.some((item) => item.name === chosen.target) ? chosen.target : '') || ''
+  const guidance = useResource<Quality>('/datasets/versions/' + dataset + '/quality?target=' + encodeURIComponent(selectedTarget),
+    Boolean(dataset && selectedTarget))
   const selectedAlgorithm = (catalog.data?.tasks[task] || []).find((item) => item.id === algorithm)
   const isPreview = kind === 'preprocessing' || kind === 'features'
   const isAuto = kind === 'automl'
@@ -154,6 +157,20 @@ export function TrainingPage({ kind }: { kind: Kind }) {
               <Field label={asLabel(key)} key={key}><select value={String(hyper[key] ?? spec[0])}
                 onChange={(event) => setHyper({ ...hyper, [key]: event.target.value })}>{spec.map((value) => <option key={value}>{value}</option>)}</select></Field>)}
         </div>}
+        {guidance.data?.suggested_task && <div className="stack">
+          <p className="muted">Suggested task · {guidance.data.suggested_task}. Confirm it using the meaning of your target.
+            Suggested candidates · {guidance.data.algorithms.map(asLabel).join(', ')}.</p>
+          <div className="actions">
+            <Button type="button" size="small" onClick={() => {
+              setTask(guidance.data!.suggested_task!); setAlgorithm(''); setMetric(''); setHyper({})
+            }}>Use suggested task</Button>
+            <Button type="button" size="small" onClick={() => setValues((current) => ({ ...current, ...guidance.data!.template }))}>
+              Apply preprocessing template
+            </Button>
+          </div>
+        </div>}
+        {isAuto && <div className="form-grid">{number('time_budget', 'Time budget in seconds', 60, 10, 180)}
+          {number('trials', 'Trials per algorithm', 8, 2, 20)}</div>}
         {isTuning && <><div className="form-grid">
           <Field label="Search method"><select value={search} onChange={(event) => setSearch(event.target.value)}>
             <option value="optuna">Optuna</option><option value="grid">GridSearchCV</option><option value="random">RandomizedSearchCV</option>

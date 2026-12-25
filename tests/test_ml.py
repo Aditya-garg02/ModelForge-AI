@@ -84,6 +84,9 @@ def test_smote_is_fold_local_reproducible_and_skipped_at_inference(monkeypatch):
     monkeypatch.setattr(TrainingSMOTE, "fit_resample", record)
     model, first = train(frame, config)
     _, again = train(frame, config)
+    for result in (first, again):
+        for candidate in result["leaderboard"]:
+            assert candidate.pop("duration") > 0
     assert first == again
     assert observed and all(partition.isdisjoint(test["x"]) for partition in observed)
     assert all(partition.isdisjoint(validation["x"]) for partition in observed if partition != set(fitval["x"]))

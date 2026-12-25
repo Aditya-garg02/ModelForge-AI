@@ -1,14 +1,15 @@
 from sklearn.cluster import DBSCAN, AgglomerativeClustering, KMeans
 from sklearn.decomposition import PCA
 from sklearn.ensemble import (
-    AdaBoostClassifier, GradientBoostingClassifier, GradientBoostingRegressor, IsolationForest,
+    AdaBoostClassifier, ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier,
+    GradientBoostingRegressor, HistGradientBoostingClassifier, IsolationForest,
     RandomForestClassifier, RandomForestRegressor,
 )
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
 from sklearn.manifold import TSNE
 from sklearn.mixture import GaussianMixture
 from sklearn.naive_bayes import GaussianNB
-from sklearn.neighbors import KNeighborsClassifier, LocalOutlierFactor
+from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor, LocalOutlierFactor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.svm import SVC, SVR, OneClassSVM
@@ -24,6 +25,10 @@ ALGORITHMS = {
         "tree": ("Decision Tree", DecisionTreeClassifier, {"max_depth": (1, 18, 6)}),
         "random_forest": ("Random Forest", RandomForestClassifier,
                           {"n_estimators": (10, 100, 40), "max_depth": (1, 20, 8)}),
+        "extra_trees": ("Extra Trees", ExtraTreesClassifier,
+                        {"n_estimators": (10, 100, 40), "max_depth": (1, 20, 8)}),
+        "hist_gradient_boosting": ("Histogram Gradient Boosting", HistGradientBoostingClassifier,
+                                   {"max_iter": (10, 100, 40), "max_leaf_nodes": (5, 31, 15)}),
         "svm": ("Support Vector Machine", SVC, {"C": (0.001, 100, 1.0), "kernel": ["rbf", "linear"]}),
         "naive_bayes": ("Gaussian Naive Bayes", GaussianNB, {}),
         "gradient_boosting": ("Gradient Boosting", GradientBoostingClassifier, {"n_estimators": (10, 100, 40)}),
@@ -38,6 +43,9 @@ ALGORITHMS = {
         "tree": ("Decision Tree Regressor", DecisionTreeRegressor, {"max_depth": (1, 18, 6)}),
         "random_forest": ("Random Forest Regressor", RandomForestRegressor,
                           {"n_estimators": (10, 100, 40), "max_depth": (1, 20, 8)}),
+        "extra_trees": ("Extra Trees Regressor", ExtraTreesRegressor,
+                        {"n_estimators": (10, 100, 40), "max_depth": (1, 20, 8)}),
+        "knn": ("K-Neighbors Regressor", KNeighborsRegressor, {"n_neighbors": (1, 15, 5)}),
         "svr": ("Support Vector Regression", SVR, {"C": (0.001, 100, 1.0), "kernel": ["rbf", "linear"]}),
         "gradient_boosting": ("Gradient Boosting Regressor", GradientBoostingRegressor,
                               {"n_estimators": (10, 100, 40)}),
@@ -60,7 +68,7 @@ ALGORITHMS = {
     },
 }
 
-CLASS_WEIGHTS = {"logistic", "tree", "random_forest", "svm"}
+CLASS_WEIGHTS = {"logistic", "tree", "random_forest", "extra_trees", "hist_gradient_boosting", "svm"}
 TRANSDUCTIVE = {"dbscan", "agglomerative", "tsne"}
 for task_name, estimators in optional_algorithms().items():
     ALGORITHMS[task_name].update(estimators)

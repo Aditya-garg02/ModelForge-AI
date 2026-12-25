@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     max_rows: int = Field(20_000, ge=200, le=250_000)
     max_columns: int = Field(100, ge=5, le=300)
     max_dataset_storage_mb: int = Field(128, ge=4, le=2048)
+    max_artifact_storage_mb: int = Field(64, ge=24, le=2048)
     max_prediction_rows_per_minute: int = Field(2000, ge=100, le=10_000)
     max_active_requests: int = Field(32, ge=4, le=100)
     allow_guest: bool = True
@@ -23,6 +24,8 @@ class Settings(BaseSettings):
     seed_demo: bool = True
     demo_bundle: str = ""
     max_jobs: int = Field(4, ge=1, le=12)
+    retention_interval_seconds: int = Field(3600, ge=60, le=86400)
+    automatic_retention: bool = True
 
     @model_validator(mode="after")
     def validate_public_origins(self):

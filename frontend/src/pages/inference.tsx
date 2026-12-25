@@ -60,6 +60,7 @@ function PredictionForm({ experiment }: { experiment: Experiment }) {
       {prediction ? <div className="stack"><div><p className="prediction-value">{Array.isArray(prediction.prediction)
         ? prediction.prediction.map(humanNumber).join(', ') : String(prediction.prediction)}</p>
         <p className="muted">Inference latency · {humanNumber(response?.latency_ms)} ms</p></div>
+        {prediction.probabilities && <p className="muted">Model probabilities are uncalibrated estimates. Validate calibration before using them for decisions.</p>}
         {prediction.probabilities && <DataTable columns={['Class', 'Probability']} rows={Object.entries(prediction.probabilities)
           .map(([label, value]) => [label, `${humanNumber(value * 100)}%`])}/>}
         {prediction.explanation?.length && <div className="stack"><p className="muted">The change in output when each input is individually replaced by a missing value.</p>
