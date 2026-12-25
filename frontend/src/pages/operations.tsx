@@ -9,7 +9,7 @@ import type { Metric, Prediction, RegisteredModel } from '../types'
 import { DistributionChart } from './data'
 import { ExperimentSelect, Scores } from './experiments'
 
-type Deploy = { id: string; name: string; version: number; experiment_id: string; active: boolean }
+type Deploy = { id: string; name: string; version: number; experiment_id: string; active: boolean; threshold: number | null }
 type ApiKey = { id: string; name: string; created_at: string; expires_at: string | null }
 type MonitoringSnapshot = { id: string; created_at: string; threshold: number; alerts: string[]; sample: number }
 type Monitor = {
@@ -78,6 +78,7 @@ export function ModelRegistry() {
         <div className="stack mt-3"><p className="muted">{version.dataset} · dataset version {version.dataset_version} · {version.limitation}</p>
           <Scores metrics={version.metrics}/><div className="actions">
             <Button size="small" asChild><Link to={`/workspace/evaluation?run=${version.experiment_id}`}>View evaluation</Link></Button>
+            <Button size="small" disabled={pending} onClick={() => run(() => download('/models/'+model.id+'/card',token,'model-card.json'))}>Download model card</Button>
             <Button size="small" disabled={pending} onClick={() => run(() => download(`/experiments/${version.experiment_id}/artifact`, token,
               `model-v${version.version}.joblib`))}><Download size={14}/> Export artifact</Button>
             {version.deployable && !model.demo && <Button size="small" asChild><Link to={`/workspace/deploy?version=${version.id}`}>Deploy version</Link></Button>}
@@ -105,6 +106,10 @@ export function DeploymentCenter() {
   const [secret, setSecret] = useState('')
   const [selected, setSelected] = useState('')
   const [language, setLanguage] = useState('cURL')
+  const [servingThreshold, setServingThreshold] = useState('')
+  const [testKey, setTestKey] = useState('')
+  const [testBody, setTestBody] = useState('')
+  const [testOutput, setTestOutput] = useState('')
   const options = (models.data || []).filter((model) => !model.demo).flatMap((model) => model.versions
     .filter((item) => item.deployable).map((item) => ({ ...item, name: model.name })))
   const current = deployments.data?.find((item) => item.id === selected) || deployments.data?.find((item) => item.active)
@@ -124,9 +129,13 @@ export function DeploymentCenter() {
       <div className="form-bar"><Field label="Model version"><select value={version} onChange={(event) => setVersion(event.target.value)}>
         <option value="">Select a version</option>{options.map((item) => <option value={item.id} key={item.id}>{item.name} · v{item.version}</option>)}
       </select></Field><Button disabled={pending || !version} variant="primary" onClick={() => run(async () => {
-        const output = await request<{ id: string }>('/deployments/' + version, token, json('PUT'))
+        const output = await request<{ id: string }>('/deployments/' + version, token,
+          json('PUT', {threshold: servingThreshold ? Number(servingThreshold) : null}))
         setSelected(output.id)
       }, 'Deployment activated')}><RadioTower size={15}/> Activate</Button></div>
+      <Field label="Binary serving threshold · optional"><input type="number" min={0.01} max={0.99} step={0.01}
+        value={servingThreshold} onChange={(event) => setServingThreshold(event.target.value)}/></Field>
+      <p className="muted">Choose thresholds using validation data. <Link to="/workspace/settings">Manage independent approval in Settings.</Link></p>
     </Panel><Panel title="Deployments">
       {deployments.isError && <ErrorNotice error={deployments.error.message}/>}
       {deployments.data?.length ? <DataTable columns={['Model', 'Status', 'Actions']} rows={deployments.data.map((item) =>
@@ -144,6 +153,19 @@ export function DeploymentCenter() {
       )}>Copy inference example</Button>
       <DataTable columns={['Method', 'Route']} rows={['info', 'schema', 'health', 'predict', 'batch'].map((suffix) =>
         [['info', 'schema', 'health'].includes(suffix) ? 'GET' : 'POST', '/' + suffix])}/>
+      <details><summary>Interactive API playground</summary><form className="stack mt-3" onSubmit={(event) => {
+        event.preventDefault(); void run(async () => {
+          const payload = JSON.parse(testBody || body)
+          const output = await request('/inference/'+current.id+'/predict', '',
+            {...json('POST',payload), headers:{'X-API-Key':testKey}})
+          setTestOutput(JSON.stringify(output,null,2))
+        })
+      }}><Field label="Playground API key"><input type="password" autoComplete="off" required value={testKey}
+        onChange={(event) => setTestKey(event.target.value)}/></Field>
+        <Field label="Playground JSON request"><textarea value={testBody || body} onChange={(event) => setTestBody(event.target.value)}/></Field>
+        <Button disabled={pending}>Send test request</Button>
+        {testOutput && <pre className="code-block">{testOutput}</pre>}
+      </form></details>
     </Panel>}</div>
     <Panel title="Workspace API keys" description="Keys authorize inference for active versions in this workspace." className="stack">
       <form className="form-bar" onSubmit={(event) => {

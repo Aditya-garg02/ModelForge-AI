@@ -31,11 +31,13 @@ class Workspace(Record, Base):
     user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), unique=True)
     name: Mapped[str] = mapped_column(String(100))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    require_approval: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class SessionToken(Record, Base):
     __tablename__ = "session_tokens"
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     digest: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
@@ -113,6 +115,7 @@ class Deployment(Record, Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     model_version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id"), unique=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+    threshold: Mapped[float | None] = mapped_column(Float)
 
 
 class Prediction(Record, Base):
@@ -130,6 +133,7 @@ class Prediction(Record, Base):
 class ApiKey(Record, Base):
     __tablename__ = "api_keys"
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(100))
     digest: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
@@ -155,3 +159,51 @@ class Activity(Record, Base):
     workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id"), index=True)
     action: Mapped[str] = mapped_column(String(40))
     subject: Mapped[str] = mapped_column(String(160))
+
+
+class Membership(Record, Base):
+    __tablename__ = "workspace_memberships"
+    __table_args__ = (UniqueConstraint("workspace_id", "user_id"),)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    role: Mapped[str] = mapped_column(String(16))
+
+
+class Invitation(Record, Base):
+    __tablename__ = "workspace_invitations"
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(254))
+    role: Mapped[str] = mapped_column(String(16))
+    digest: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PromotionReview(Record, Base):
+    __tablename__ = "promotion_reviews"
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    version_id: Mapped[str] = mapped_column(ForeignKey("model_versions.id", ondelete="CASCADE"), index=True)
+    requester_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    reviewer_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    decision: Mapped[str] = mapped_column(String(16), default="pending")
+    comment: Mapped[str] = mapped_column(String(1000), default="")
+    threshold: Mapped[float | None] = mapped_column(Float)
+
+
+class MonitorSchedule(Record, Base):
+    __tablename__ = "monitor_schedules"
+    __table_args__ = (UniqueConstraint("workspace_id", "experiment_id"),)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    experiment_id: Mapped[str] = mapped_column(ForeignKey("experiments.id", ondelete="CASCADE"))
+    interval_minutes: Mapped[int] = mapped_column(default=60)
+    threshold: Mapped[float] = mapped_column(default=0.2)
+    next_run: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Notification(Record, Base):
+    __tablename__ = "notifications"
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    details: Mapped[dict] = mapped_column(JSON, default=dict)
+    read: Mapped[bool] = mapped_column(Boolean, default=False)

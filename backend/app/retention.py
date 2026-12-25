@@ -13,7 +13,7 @@ from .auth import DEMO_ID
 from .db import SessionLocal
 from .models import (
     Activity, ApiKey, Dataset, DatasetVersion, Deployment, Experiment, ExperimentMetric,
-    Job, Model, ModelVersion, MonitoringEvent, Prediction, RateBucket, SessionToken, Workspace, utcnow,
+    Job, Model, ModelVersion, MonitoringEvent, Notification, Prediction, RateBucket, SessionToken, Workspace, utcnow,
 )
 
 
@@ -30,7 +30,7 @@ def retain(db, *, apply=False, guest_hours=48, telemetry_days=30, limit=100, now
     if apply:
         for key, window in db.execute(expired_buckets).all():
             db.execute(delete(RateBucket).where(RateBucket.digest == key, RateBucket.window == window))
-    for model in (Prediction, MonitoringEvent, Activity):
+    for model in (Prediction, MonitoringEvent, Activity, Notification):
         expired = select(model.id).where(model.created_at < now - timedelta(days=telemetry_days),
                                          model.workspace_id != DEMO_ID).order_by(model.created_at).limit(limit)
         counts[model.__tablename__] = db.scalar(select(func.count()).select_from(expired.subquery()))

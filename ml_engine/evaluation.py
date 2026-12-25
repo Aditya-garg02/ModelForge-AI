@@ -34,12 +34,20 @@ def probability_evaluation(pipeline, x, y, include_curves):
     aggregate = {}
     if len(evaluated) == len(targets):
         aggregate = {"roc_auc": np.mean([item["roc_auc"] for item in evaluated]),
-                     "pr_auc": np.mean([item["average_precision"] for item in evaluated])}
+                     "pr_auc": np.mean([item["average_precision"] for item in evaluated]),
+                     "log_loss": metrics.log_loss(y, probabilities, labels=classes)}
     detail = {}
     if include_curves and evaluated:
         if len(classes) == 2:
             detail = {"positive_class": classes[1], **{key: evaluated[0][key] for key in ("roc", "pr")}}
             truth = np.asarray(y) == classes[1]
+            aggregate["brier_score"] = metrics.brier_score_loss(truth, probabilities[:, 1])
+            bins = np.minimum((probabilities[:, 1] * 10).astype(int), 9)
+            detail["calibration_curve"] = [
+                {"predicted": float(probabilities[bins == index, 1].mean()),
+                 "observed": float(truth[bins == index].mean()), "count": int(sum(bins == index))}
+                for index in range(10) if np.any(bins == index)
+            ]
             detail["threshold_analysis"] = [
                 {"threshold": float(threshold),
                  "precision": metrics.precision_score(truth, probabilities[:, 1] >= threshold, zero_division=0),
@@ -55,6 +63,18 @@ def probability_evaluation(pipeline, x, y, include_curves):
 
 def supervised(task, pipeline, x, y, *, include_curves=True):
     predicted = pipeline.predict(x)
+    intervals = {}
+    if include_curves and len(y) >= 10:
+        rng = np.random.default_rng(42)
+        truth = np.asarray(y)
+        samples = []
+        for _ in range(200):
+            positions = rng.integers(0, len(truth), len(truth))
+            samples.append(float(np.mean(np.abs(truth[positions] - predicted[positions]))) if task == "regression"
+                           else float(np.mean(truth[positions] == predicted[positions])))
+        low, high = np.quantile(samples, [0.025, 0.975])
+        intervals = {"metric": "mae" if task == "regression" else "accuracy", "low": float(low), "high": float(high),
+                     "method": "200 paired percentile bootstrap resamples of held-out predictions", "level": 0.95}
     if task == "regression":
         score = metrics.r2_score(y, predicted, force_finite=False) if np.ptp(y) != 0 else None
         transformed_width = pipeline[:-1].transform(x.iloc[:1]).shape[1]
@@ -67,7 +87,7 @@ def supervised(task, pipeline, x, y, *, include_curves=True):
         }
         if score is not None and len(x) > transformed_width + 1:
             result["adjusted_r2"] = 1 - (1 - score) * (len(x) - 1) / (len(x) - transformed_width - 1)
-        return clean(result), clean({
+        return clean(result), clean({"confidence_interval": intervals,
             "points": [{"actual": a, "predicted": p, "residual": a - p} for a, p in zip(y[:300], predicted[:300])]
         })
     labels = sorted(set(getattr(pipeline, "classes_", ())) | set(y) | set(predicted))
@@ -79,6 +99,7 @@ def supervised(task, pipeline, x, y, *, include_curves=True):
         "recall": metrics.recall_score(y, predicted, labels=labels, average="macro", zero_division=0),
     }
     detail = {
+        "confidence_interval": intervals,
         "labels": labels,
         "confusion": metrics.confusion_matrix(y, predicted, labels=labels),
         "classification": [{"label": label, "precision": p, "recall": r, "f1": f, "support": n}
@@ -95,7 +116,7 @@ def supervised(task, pipeline, x, y, *, include_curves=True):
 def unsupervised(task, code, pipeline, x, transformed, seed):
     model = pipeline[-1]
     if task == "reduction":
-        embedding = model.embedding_ if code == "tsne" else model.transform(transformed)
+        embedding = model.embedding_ if code in {"tsne", "umap"} else model.transform(transformed)
         result = {"explained_variance": model.explained_variance_ratio_.sum()} if code == "pca" else {}
         return clean(result), clean({"points": [{"x": row[0], "y": row[1]} for row in embedding[:300]]})
     if code == "lof":

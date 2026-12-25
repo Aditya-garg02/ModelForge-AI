@@ -29,7 +29,7 @@ def validated_rows(rows, schema, all_schema):
     return standardize_frame(pd.DataFrame(ordered, columns=list(all_schema)), all_schema)
 
 
-def predict(db, owner, exp, rows, explain=False, deployment=None):
+def predict(db, owner, exp, rows, explain=False, deployment=None, threshold=None):
     start = perf_counter()
     metadata = exp.result
     if not metadata["supports_prediction"]:
@@ -38,6 +38,10 @@ def predict(db, owner, exp, rows, explain=False, deployment=None):
     fitted = load_model(exp)
     values = fitted.transform(frame) if exp.task == "reduction" else fitted.predict(frame)
     probabilities = fitted.predict_proba(frame) if exp.task == "classification" and hasattr(fitted, "predict_proba") else None
+    if threshold is not None:
+        if probabilities is None or len(fitted.classes_) != 2:
+            raise ValueError("The saved classifier does not support a binary serving threshold.")
+        values = np.where(probabilities[:, 1] >= threshold, fitted.classes_[1], fitted.classes_[0])
     elapsed = (perf_counter() - start) * 1000
     outputs = []
     events = []

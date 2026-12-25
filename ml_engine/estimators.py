@@ -3,7 +3,7 @@ from sklearn.decomposition import PCA
 from sklearn.ensemble import (
     AdaBoostClassifier, ExtraTreesClassifier, ExtraTreesRegressor, GradientBoostingClassifier,
     GradientBoostingRegressor, HistGradientBoostingClassifier, IsolationForest,
-    RandomForestClassifier, RandomForestRegressor,
+    RandomForestClassifier, RandomForestRegressor, VotingClassifier, VotingRegressor,
 )
 from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, LogisticRegression, Ridge
 from sklearn.manifold import TSNE
@@ -14,12 +14,26 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import PolynomialFeatures
 from sklearn.svm import SVC, SVR, OneClassSVM
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from importlib.util import find_spec
 
 from .boosting import optional_algorithms
+
+
+def voting_classifier(n_jobs=1):
+    return VotingClassifier(estimators=[("linear", LogisticRegression(max_iter=400)),
+        ("forest", RandomForestClassifier(n_estimators=20, max_depth=6, random_state=42, n_jobs=1)),
+        ("extra", ExtraTreesClassifier(n_estimators=20, max_depth=6, random_state=42, n_jobs=1))], voting="soft", n_jobs=1)
+
+
+def voting_regressor(n_jobs=1):
+    return VotingRegressor(estimators=[("linear", Ridge()),
+        ("forest", RandomForestRegressor(n_estimators=20, max_depth=6, random_state=42, n_jobs=1)),
+        ("extra", ExtraTreesRegressor(n_estimators=20, max_depth=6, random_state=42, n_jobs=1))], n_jobs=1)
 
 # Numeric triplets are minimum, maximum, default. Lists are categorical choices.
 ALGORITHMS = {
     "classification": {
+        "voting": ("Soft Voting Ensemble", voting_classifier, {}),
         "logistic": ("Logistic Regression", LogisticRegression, {"C": (0.001, 100, 1.0)}),
         "knn": ("K-Nearest Neighbors", KNeighborsClassifier, {"n_neighbors": (1, 15, 5)}),
         "tree": ("Decision Tree", DecisionTreeClassifier, {"max_depth": (1, 18, 6)}),
@@ -35,6 +49,7 @@ ALGORITHMS = {
         "adaboost": ("AdaBoost", AdaBoostClassifier, {"n_estimators": (10, 100, 40)}),
     },
     "regression": {
+        "voting": ("Voting Ensemble Regressor", voting_regressor, {}),
         "linear": ("Linear Regression", LinearRegression, {}),
         "polynomial": ("Polynomial Regression", LinearRegression, {"degree": (2, 3, 2)}),
         "ridge": ("Ridge Regression", Ridge, {"alpha": (0.001, 100, 1.0)}),
@@ -70,6 +85,17 @@ ALGORITHMS = {
 
 CLASS_WEIGHTS = {"logistic", "tree", "random_forest", "extra_trees", "hist_gradient_boosting", "svm"}
 TRANSDUCTIVE = {"dbscan", "agglomerative", "tsne"}
+
+
+def umap_reducer(**params):
+    # Keep the optional Numba import and compilation off API/worker startup.
+    from umap import UMAP
+
+    return UMAP(compatibility_layout=True, **params)
+
+
+if find_spec("umap"):
+    ALGORITHMS["reduction"]["umap"] = ("UMAP", umap_reducer, {"n_components": (2, 5, 2), "n_neighbors": (2, 50, 15)})
 for task_name, estimators in optional_algorithms().items():
     ALGORITHMS[task_name].update(estimators)
 

@@ -4,7 +4,10 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..auth import client_key, email_pattern, grant, passwords, rate_limit, session_token, workspace
+from ..auth import (
+    client_identity, client_key, digest, email_pattern, grant, owner_workspace,
+    passwords, rate_limit, role_for, session_token, workspace,
+)
 from ..config import settings
 from ..db import get_db
 from ..models import Job, SessionToken, User, Workspace
@@ -18,6 +21,7 @@ router = APIRouter(prefix="/auth", tags=["Accounts"])
 def guest(request: Request, db: Session = Depends(get_db)):
     if not settings().allow_guest:
         raise HTTPException(403, "Guest access is disabled.")
+    rate_limit(("service-auth", "guest"), 300, 300)
     rate_limit(client_key(request, "guest"), 12, 3600)
     space = Workspace(name="Guest Workspace")
     db.add(space)
@@ -27,6 +31,7 @@ def guest(request: Request, db: Session = Depends(get_db)):
 
 @router.post("/register", status_code=201)
 def register(body: Credentials, request: Request, db: Session = Depends(get_db)):
+    rate_limit(("service-auth", "account"), 300, 300)
     rate_limit(client_key(request, "account"), 10, 300)
     email = body.email.strip().lower()
     if not email_pattern.fullmatch(email):
@@ -45,6 +50,7 @@ def register(body: Credentials, request: Request, db: Session = Depends(get_db))
 
 @router.post("/login")
 def login(body: Credentials, request: Request, db: Session = Depends(get_db)):
+    rate_limit(("service-auth", "account"), 300, 300)
     rate_limit(client_key(request, "account"), 10, 300)
     user = db.scalar(select(User).where(User.email == body.email.strip().lower()))
     try:
@@ -60,13 +66,25 @@ def login(body: Credentials, request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/me")
-def me(space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
-    user = db.get(User, space.user_id) if space.user_id else None
-    return {"id": space.id, "name": space.name, "guest": user is None, "email": user.email if user else None}
+def me(space: Workspace = Depends(workspace), token: SessionToken = Depends(session_token), db: Session = Depends(get_db)):
+    user = db.get(User, token.actor_id) if token.actor_id else None
+    return {"id": space.id, "name": space.name, "guest": user is None, "email": user.email if user else None,
+            "role": role_for(db, space, token.actor_id), "actor_id": token.actor_id,
+            "require_approval": space.require_approval}
+
+
+@router.get("/client-identity")
+def identity(request: Request, space: Workspace = Depends(owner_workspace)):
+    from ipaddress import ip_address, ip_network
+
+    address, source = client_identity(request)
+    peer = ip_address(request.client.host)
+    network = str(ip_network(f"{peer}/24" if peer.version == 4 else f"{peer}/64", strict=False)) if peer.is_private else None
+    return {"fingerprint": digest(address), "source": source, "private_proxy_network": network}
 
 
 @router.patch("/workspace")
-def rename(body: NameInput, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def rename(body: NameInput, space: Workspace = Depends(owner_workspace), db: Session = Depends(get_db)):
     if not body.name.strip():
         raise HTTPException(422, "Choose a non-empty workspace name.")
     space.name = body.name.strip()
@@ -81,7 +99,7 @@ def logout(token: SessionToken = Depends(session_token), db: Session = Depends(g
 
 
 @router.delete("/workspace", status_code=204)
-def erase(body: EraseWorkspace, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def erase(body: EraseWorkspace, space: Workspace = Depends(owner_workspace), db: Session = Depends(get_db)):
     rate_limit(("erase", space.id), 5, 300)
     if body.confirmation != space.name:
         raise HTTPException(422, "Type the workspace name to confirm permanent deletion.")

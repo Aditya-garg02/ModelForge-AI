@@ -1,0 +1,51 @@
+name: Free-hosting maintenance
+
+on:
+  schedule:
+    - cron: '43 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: hosted-maintenance
+  cancel-in-progress: false
+
+jobs:
+  maintenance:
+    if: github.repository == 'Aditya-garg02/ModelForge-AI' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Run bounded retention, monitoring and encrypted daily backup
+        shell: python
+        run: |
+          import json, os, time
+          from urllib.request import Request, urlopen
+          from urllib.error import HTTPError, URLError
+          endpoint = 'https://modelforge-api-ljqd.onrender.com/api'
+          # Wake only for actual maintenance. This is not an uptime keep-alive.
+          for attempt in range(4):
+              try:
+                  with urlopen(endpoint + '/health', timeout=50) as response:
+                      assert response.status == 200
+                  break
+              except (URLError, TimeoutError):
+                  if attempt == 3:
+                      raise
+                  time.sleep(10)
+          identity = Request(os.environ['ACTIONS_ID_TOKEN_REQUEST_URL'] + '&audience=modelforge-maintenance',
+                             headers={'Authorization': 'Bearer ' + os.environ['ACTIONS_ID_TOKEN_REQUEST_TOKEN']})
+          with urlopen(identity, timeout=15) as response:
+              token = json.load(response)['value']
+          request = Request(endpoint + '/maintenance', data=b'', method='POST',
+                            headers={'Authorization': 'Bearer ' + token})
+          with urlopen(request, timeout=120) as response:
+              result = json.load(response)
+          print(json.dumps(result))
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('Bounded maintenance completed.\n\n' + json.dumps(result, indent=2) + '\n')
+          if result['storage']['warning']:
+              raise SystemExit('Stored datasets and models exceed 80% of the configured free-hosting budget.')

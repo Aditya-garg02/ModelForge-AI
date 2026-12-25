@@ -1,0 +1,52 @@
+schema: '2.0'
+stages:
+  train_public_example:
+    cmd: python -m infrastructure.reproduce
+    deps:
+    - path: backend/app/schemas.py
+      hash: md5
+      md5: 0574bafa16bddc7b806644ebc7851354
+      size: 3938
+    - path: backend/requirements.lock
+      hash: md5
+      md5: f854a2cf8b4cd4aa658b2c4562712dd9
+      size: 1008
+    - path: datasets/catalog.py
+      hash: md5
+      md5: 8a84a65909c645e99a330ffe1038ef49
+      size: 1227
+    - path: infrastructure/reproduce.py
+      hash: md5
+      md5: 4b73703b20253bf1b2d0bbf332e63fb2
+      size: 1088
+    - path: ml_engine
+      hash: md5
+      md5: 82115ee1a0984c6c8cd199c0b7ff4074.dir
+      size: 66275
+      nfiles: 9
+    params:
+      reproducibility.json:
+        algorithm: logistic
+        folds: 3
+        seed: 42
+        target: target
+        task: classification
+        test_size: 0.2
+        validation_size: 0.2
+    outs:
+    - path: data/reproducibility/configuration.json
+      hash: md5
+      md5: 8768795f61cba5108504cdbd142dc17c
+      size: 163
+    - path: data/reproducibility/iris.csv
+      hash: md5
+      md5: 707df89a34c615064ff7f60e954f0196
+      size: 4028
+    - path: data/reproducibility/metrics.json
+      hash: md5
+      md5: 45d222ac6ceb8af38c25d0a84eaf9708
+      size: 329
+    - path: data/reproducibility/pipeline.joblib
+      hash: md5
+      md5: 154a626c6f30e5d0fb9d9a79ecac10c6
+      size: 3690

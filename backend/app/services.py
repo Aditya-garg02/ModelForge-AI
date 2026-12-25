@@ -4,6 +4,8 @@ from datetime import timedelta
 from io import BytesIO
 from threading import Lock
 from time import monotonic
+import subprocess
+import sys
 
 import joblib
 from sqlalchemy import func, select, text, update
@@ -32,7 +34,57 @@ def enqueue(job_id):
 
         execute.apply_async(args=[job_id], retry=False)
     else:
-        queue.submit(run_job, job_id)
+        queue.submit(run_isolated if settings().isolate_training else run_job, job_id)
+
+
+def run_isolated(job_id):
+    with SessionLocal() as db:
+        job = db.get(Job, job_id)
+        if job is None or job.status != "queued":
+            return
+        budget = min(210, int(job.config.get("time_budget", 60)) + 30)
+    try:
+        child = subprocess.Popen([sys.executable, "-m", "backend.app.training_process", job_id],
+                                 stdin=subprocess.DEVNULL,
+                                 creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+    except OSError:
+        with SessionLocal.begin() as db:
+            job = db.get(Job, job_id)
+            if job is not None and job.status == "queued":
+                job.status, job.error, job.finished_at = "failed", "The isolated training process could not start.", utcnow()
+        return
+    deadline = monotonic() + budget
+    message, status = "The training process exited before saving a result.", "failed"
+    while child.poll() is None:
+        if cancelled(job_id):
+            status, message = "cancelled", "Training cancelled and its isolated process stopped."
+            break
+        if monotonic() >= deadline:
+            message = "The isolated training process exceeded its hard wall-clock limit."
+            break
+        try:
+            child.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            continue
+    if child.poll() is None:
+        child.terminate()
+        try:
+            child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait(timeout=5)
+    with SessionLocal.begin() as db:
+        job = db.get(Job, job_id)
+        if job is not None and job.status in {"queued", "running"}:
+            job.status, job.error, job.finished_at = status, message, utcnow()
+            job.log = [*job.log, message]
+
+
+def check_total_storage(db, added):
+    data = db.scalar(select(func.coalesce(func.sum(func.length(DatasetVersion.data)), 0)))
+    artifacts = db.scalar(select(func.coalesce(func.sum(func.length(Experiment.artifact)), 0)))
+    if data + artifacts + added > settings().max_total_storage_mb * 1024 * 1024:
+        raise ValueError("The service has reached its total storage budget. Retire unused data or contact the operator.")
 
 
 def activity(db, workspace_id, action, subject):
@@ -45,6 +97,7 @@ def dataset_from_bytes(db, owner_id, filename, data, source=None, dataset=None):
         db.execute(text("SELECT pg_advisory_xact_lock(7730161)"))
     frame = load_frame(filename, data, config.max_rows, config.max_columns)
     encoded = encode(frame)
+    check_total_storage(db, len(encoded))
     if len(encoded) > config.max_upload_mb * 5 * 1024 * 1024:
         raise ValueError("The normalized dataset exceeds the storage budget.")
     stored_bytes = db.scalar(select(func.coalesce(func.sum(func.length(DatasetVersion.data)), 0))
@@ -119,6 +172,7 @@ def run_job(job_id, mirror_tracking=True):
                 Experiment.workspace_id == owner))
             if stored + artifact.tell() > settings().max_artifact_storage_mb * 1024 * 1024:
                 raise ValueError("The workspace has reached its model artifact storage budget.")
+            check_total_storage(db, artifact.tell())
             completed = db.execute(update(Job).where(Job.id == job_id, Job.status == "running",
                                    Job.cancel_requested.is_(False)).values(status="completed", finished_at=utcnow()))
             if not completed.rowcount:
@@ -158,6 +212,8 @@ def run_job(job_id, mirror_tracking=True):
 
 
 def load_model(exp):
+    if exp.algorithm == "lightgbm":
+        raise ValueError("LightGBM serving is disabled pending an upstream security fix. Retrain with a supported estimator.")
     return joblib.load(BytesIO(exp.artifact))
 
 

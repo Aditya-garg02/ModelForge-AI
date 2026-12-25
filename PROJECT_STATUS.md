@@ -1,56 +1,37 @@
 # ModelForge AI project status
 
-Updated in the follow-up engineering pass. The project includes the working local application, advanced dataset and ML controls, shared security state and cloud configuration. The final completion audit records the current verification and publication gates.
+## Completion and security update · December 25, 2026
 
-## Publication and deployment update · December 25, 2026
+Implementation and local verification are complete for the bounded Portfolio and optional local Full profiles. This revision is being prepared for GitHub and hosted deployment. The live application remains the last deployed version until hosted acceptance is recorded below.
 
-- Published [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI) publicly on main after the owner's explicit approval. The existing MIT license is confirmed and retained.
-- Created the modelforge-ai PostgreSQL 17 project in Singapore in the connected Neon Free organization. Compute is fixed at 0.25 CU with the Free plan's default idle suspension. No paid plan or billing change was made.
-- The owner explicitly approved storing the Neon connection string and password in Render's protected settings in My Workspace. The [Render API](https://modelforge-api-ljqd.onrender.com/api/health) is live on the Free plan in Singapore. It uses TLS to PostgreSQL, the Portfolio Docker image and the exact frontend HTTPS CORS origin. The initial shell-wrapper command failed and was replaced with sh /app/start-backend.sh. Render auto-deploy remains off, with deliberate manual deployments.
-- The [live frontend](https://modelforge-ai-eight.vercel.app) is deployed to Vercel Hobby under aditya-garg02, linked to main with frontend as its root and the Render API address in VITE_API_URL. The owner completed GitHub application installation and email verification. The connected Vercel tool returned 403 for project creation, so the signed-in dashboard completed the import. Provider dashboards confirm the deployment.
-- Hosted acceptance passed: public landing and deep links, built API address, health and docs, exact-origin CORS, guest samples, CSV upload, real Logistic Regression training, evaluation, registry activation, API-key single and batch prediction, and cross-workspace access rejection. After a fresh Render deployment, the same guest session and API key worked, and dataset and model bytes matched their prior SHA-256 hashes. The temporary inference key was revoked. Live browser guest navigation and the expected Iris prediction also passed.
-- The [corrected GitHub verification run](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51759844899) passed both application and Compose smoke jobs. The application job is pinned to Ubuntu 24.04 because Playwright 1.58.2 does not support the Ubuntu 26.04 runner selected by ubuntu-latest. Tested application source is e6c06ec39f1350433fe8dfe3007ae7e4ba725afc.
-- Hosted security jobs retain their failure thresholds. Frontend, PostgreSQL and Redis image jobs passed. Portfolio, Full, MLflow and the Python advisory job failed. The existing advisory review remains applicable. Broader hosted capacity, proxy identity, provider backup automation and operational response remain outside this bounded demo acceptance.
+- Live app: https://modelforge-ai-eight.vercel.app
+- Public MIT repository: https://github.com/Aditya-garg02/ModelForge-AI
+- API: https://modelforge-api-ljqd.onrender.com/api
+- Hosting: Vercel Hobby, Render Free in My Workspace, Neon Free PostgreSQL 17 in Singapore. No paid resource or billing change was made.
 
-## Core workflow
+## Completed in this pass
 
-ModelForge AI lets students and developers move from a dataset to a versioned prediction API in a single workspace. Guests can try four attributed public datasets and fitted reference models. Users can upload CSV, XLSX, or JSON, profile the data, set preprocessing and feature recipes, train and compare estimators, explain predictions, register a fitted version, and run single or batch inference. The platform also provides unsupervised analysis, monitoring and reports, and an interactive Learning Lab.
+- Removed ReportLab/Pillow and optional LightGBM from the supported runtime. PDF reports use a tested vector/text writer. Legacy LightGBM serving is explicitly disabled until an upstream fix; its historical records remain readable.
+- Replaced the affected Debian runtime with a digest-pinned Wolfi base, upgraded installed packaging tools, used the patched PostgreSQL 18 backup client, and removed pip from final runtimes. Advisory thresholds remain enabled without ignore rules.
+- Added actor-scoped workspace memberships, one-use email-bound invitation codes, editor/reviewer roles, workspace switching, revocation of member sessions/keys, and independent approval bound to an exact model version and binary serving threshold. Self-approval is denied.
+- Added separate-partition sigmoid calibration, soft-voting/averaging ensembles, shared-split feature-selector comparisons, held-out bootstrap intervals, Brier/log-loss and reliability bins. Optional UMAP has a fitted out-of-sample transform and loads only when used.
+- Added scheduled drift, latency and error notifications in the workspace inbox, duplicate-alert suppression, delivery history, acknowledgement and bounded retention. Due work resumes after free-service sleep.
+- Added model cards, a real API playground, configurable binary serving thresholds, expanded PDF/HTML/JSON diagnostics and optional Full-profile SHAP exports.
+- Added hard process isolation for Portfolio training, safe proxy-header defaults, global authentication/prediction/storage budgets, bounded prediction history, security response headers and storage-budget warnings.
+- Added seventeen Learning Lab topics with equations, complexity and worked examples; all five interactive demonstrations are exercised. Added a DVC pipeline/lock for the attributed public Iris example, with no credentials or remote configured.
+- Added six-hour GitHub OIDC maintenance without a database password in GitHub, streaming age-encrypted PostgreSQL backup support, a private Neon bucket, and restoration into a new isolated database.
 
-## What changed in this audit
+## Verification
 
-- Added descriptive data-quality scores and JSON reports, target-leakage and imbalance guidance, dataset-version comparison and preprocessing templates. Suggested tasks require user confirmation.
-- Expanded the catalog with Extra Trees for classification and regression, classification Histogram Gradient Boosting and regression KNN. AutoML now records candidate duration, fold scores, generalization gaps and transformed feature count.
-- Added binary threshold diagnostics for saved held-out predictions and bounded categorical SHAP using original inputs through the fitted pipeline. Inference explains the calibration limit.
-- Replaced process-local rate counters with atomic database counters. New API keys expire. Settings supports account erasure and guest reset with confirmation and active-job checks. Scheduled retention runs bounded batches while the API is active. Stored model artifacts have a workspace quota.
-- Added a guided demo, deployment/model history, copyable inference examples and automated accessibility tests. Sidebar contrast and table keyboard focus were corrected after actual Axe findings.
-- Added architecture, API, contribution, security and changelog documents, GitHub templates, dependency/history/image security workflows, an approval-environment deployment workflow, and PostgreSQL backup and restoration verification.
+The current local application suite passed 86 Python tests (one optional UMAP test skipped in the base environment), Ruff, frontend lint/typecheck, three frontend tests, production build and ten Playwright tests. The Linux Full ML suite passed 60 tests including actual UMAP, supported estimators, metric/search combinations and artifact contracts. Both SQLite and PostgreSQL migrations passed drift checks. Real Celery/MLflow, byte-identical artifacts and restart persistence passed. Plain and encrypted backup restoration passed. Final evidence and any reruns appear in TEST_REPORT.md.
 
-### Prior audit additions
+All four Python locks and the npm lock passed advisory audits. Scans of Portfolio, Full, tracking, frontend, PostgreSQL and Redis reported zero high or critical findings. No advisory was suppressed. The isolated 0.1 CPU and 512 MiB test completed training, prediction and cancellation with a peak of 445 MiB. A separate hard-timeout test confirmed that Celery replaced the stopped child and persisted a subsequent training run.
 
-- Multiclass classification now reports one-vs-rest ROC and precision–recall curves, ROC AUC, and average precision on held-out rows. Optional SMOTE runs inside each training fold for numeric classification. Regression handles undefined R², and the LOF display uses fitted outlier scores.
-- Upload parsing and XLSX storage bounds, CSV exports, API input errors, rate limits, queue admission and guest API key expiry were hardened. The retention command previews scoped deletions by default. Runtime and development lockfiles were patched and rescanned.
-- Images pretrain public reference models at build time. The CPU-only Portfolio profile serves them without Redis, a separate worker, or MLflow. The Full profile adds Redis-backed Celery and MLflow, both exercised against real services. The landing page now loads 106.24 kB of entry JavaScript after gzip, down from 146.73 kB, with graphs loaded on demand.
-- The README includes 13 screenshots captured by Playwright and three architecture diagrams. Deployment instructions describe GitHub, Vercel, Render and Neon setup and the hosted acceptance checks.
+## Remaining external constraints
 
-## Current verification
+1. Cloud backup activation needs explicit permission to save the newly created storage access credentials in Render. Automatic approval review rejected this transfer because the earlier consent covered only database credentials. The encrypted backup code and independent local recovery test are complete. The private recovery key is ignored by Git at data/recovery/modelforge-backup.key; keep a separate secure copy.
+2. The free public service runs Portfolio. Redis/Celery/MLflow, UMAP and SHAP are available in the locally verified Full profile. No paid background worker was provisioned.
+3. Free hosting has cold starts, bounded CPU/RAM/storage and no production uptime SLA. Monitoring resumes on wake and six-hour maintenance is best effort. A larger public workload, 24/7 response ownership and formal screen-reader/user testing require ongoing operations.
+4. LightGBM remains disabled pending a fixed upstream release. All shipped enabled dependencies are still subject to future advisories.
 
-The expanded backend suite passed 58 tests, including all six supervised task/AutoML-mode combinations, atomic quota contention, scheduled retention and account erasure. Eight browser tests passed, including quality download, guest reset and automated accessibility checks on the landing page, Dataset Studio, Settings and Learning Lab. Final infrastructure and advisory evidence is recorded in [test report](TEST_REPORT.md).
-
-Current security scans supersede the earlier clean dependency report. Pillow 13.0.0 and optional LightGBM 4.6.0 retain reported advisories. Their affected image-math and external-model parsing paths are outside this API. Available container OS and packaging updates are included. Frontend, PostgreSQL and Redis have no high/critical image findings. API, worker and tracking images retain documented Debian/package findings with no fixed versions reported for the selected distribution. [Security review](SECURITY_REVIEW.md)
-
-### Previous milestone evidence
-
-- 43 Pytest tests, three Vitest tests, and six Playwright tests passed. Ruff, ESLint, TypeScript and the production build passed. Playwright opened all 19 workspace pages at desktop and mobile widths and completed classification and regression workflows through registration and prediction.
-- Both Docker profiles built and started. PostgreSQL migrations and service health passed. The Portfolio instance trained and served under a 0.10 CPU, 512 MiB limit. The Full stack completed a Redis-backed training job, checked failure and queued cancellation, verified numeric SHAP additivity, and confirmed the PostgreSQL records and byte-identical MLflow model artifact survived service restarts.
-- The base, development and Full Python locks and the npm lock reported zero known advisories in the final scans. The test report documents dependency, build and container-image scan scope. [Test report](TEST_REPORT.md)
-
-## Readiness verdicts
-
-1. **College AI/ML project · Ready.** The working application, real model outputs, evaluation checks, learning content and reproducible local instructions support a classroom demonstration and assessment.
-2. **GitHub portfolio · Published with MIT.** The source, tests, screenshots, setup and audit documents are public. The first hosted checks and runner correction are recorded above.
-3. **Public demo · Deployed with bounded hosted acceptance.** The live Portfolio workflow, tenant isolation and restart persistence passed. The service remains subject to free-tier quotas, cold starts and documented security limitations. [Deployment guide](DEPLOYMENT_GUIDE.md)
-4. **Full production · Incomplete.** Upstream advisory resolution, independent approval roles, notification delivery, comprehensive hosted load and recovery evidence, external storage at scale and operational response remain gates. [Security review](SECURITY_REVIEW.md)
-
-See the [requirements audit](REQUIREMENTS_AUDIT.md) for the original specification coverage and prioritized remaining work.
-
-The [final completion audit](FINAL_COMPLETION_AUDIT.md) tracks the expanded brief. GitHub publication and MIT confirmation are complete. Cloud deployment status is recorded above.
+The original publication/initial hosted acceptance history is preserved in TEST_REPORT.md and Git history. See FINAL_COMPLETION_AUDIT.md, SECURITY_REVIEW.md and REQUIREMENTS_AUDIT.md for the current scope.

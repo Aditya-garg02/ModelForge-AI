@@ -1,5 +1,13 @@
 # Changelog
 
+## Security and completion update
+
+- Removed affected PDF/image dependencies and disabled unpatched LightGBM; patched/minimized runtime images and retained severity gates.
+- Added independent reviewer approvals, actor-scoped collaboration, calibrated serving thresholds, ensembles, selector comparisons and confidence intervals.
+- Added scheduled in-app drift/health alerts, API playground, model cards and richer exports.
+- Added hard Portfolio process limits, proxy trust controls, aggregate quotas, OIDC maintenance, encrypted backup/recovery support and a private free bucket.
+- Added optional UMAP, seventeen worked learning topics and an executed DVC example.
+
 ## Current engineering pass
 
 - Added descriptive dataset-quality reports, task guidance, leakage warnings and version comparison.

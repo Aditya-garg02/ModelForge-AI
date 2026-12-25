@@ -44,7 +44,13 @@ def main():
     rng = np.random.default_rng(42)
     frame = pd.DataFrame(rng.normal(size=(3000, 40)), columns=["x" + str(i) for i in range(40)])
     frame["target"] = rng.integers(0, 2, len(frame)).astype(str)
-    before = app.control.inspect(timeout=3).stats()
+    ready_by = monotonic() + 90
+    before = None
+    while monotonic() < ready_by:
+        before = app.control.inspect(timeout=3).stats()
+        if before:
+            break
+        sleep(.5)
     if not before or len(before) != 1:
         raise RuntimeError("Use one isolated audit worker.")
     worker_name = next(iter(before))

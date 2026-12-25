@@ -1,0 +1,28 @@
+stages:
+  train_public_example:
+    cmd: python -m infrastructure.reproduce
+    deps:
+      - infrastructure/reproduce.py
+      - ml_engine
+      - datasets/catalog.py
+      - backend/app/schemas.py
+      - backend/requirements.lock
+    params:
+      - reproducibility.json:
+          - task
+          - algorithm
+          - target
+          - seed
+          - test_size
+          - validation_size
+          - folds
+    outs:
+      - data/reproducibility/iris.csv:
+          cache: false
+      - data/reproducibility/pipeline.joblib:
+          cache: false
+      - data/reproducibility/configuration.json:
+          cache: false
+    metrics:
+      - data/reproducibility/metrics.json:
+          cache: false

@@ -1,6 +1,6 @@
 # ModelForge AI API
 
-The API root is /api. The running service provides /api/docs, /api/redoc and /api/openapi.json. The local Swagger URL is http://127.0.0.1:8000/api/docs. A hosted API URL is pending public deployment.
+The API root is /api. The running service provides /api/docs, /api/redoc and /api/openapi.json. The local Swagger URL is http://127.0.0.1:8000/api/docs. The live root is https://modelforge-api-ljqd.onrender.com/api and the live Swagger reference is https://modelforge-api-ljqd.onrender.com/api/docs.
 
 ## Authentication
 
@@ -29,3 +29,15 @@ Active serving routes use /inference/{deployment_id}/info, /schema, /health, /pr
 401 means missing, expired or invalid credentials. 403 means the profile disallows an operation. 404 also protects access to other users' resources. 409 denotes a lifecycle or concurrency conflict. 413 rejects an oversized request. 422 describes invalid input. 429 returns Retry-After for a shared weighted quota. 503 reports a datastore failure without database credentials.
 
 See the server's OpenAPI document for complete paths, supported methods, response fields and validation bounds.
+
+
+## Collaboration, calibrated serving and operations
+
+- GET /collaboration/workspaces and POST /collaboration/switch/{id} select an accessible workspace. GET /members, POST /invitations, POST /invitations/accept and DELETE /members/{user_id} live under /collaboration.
+- Owners manage policy through GET/PATCH /collaboration/policy. GET/POST /collaboration/reviews and POST /reviews/{id}/decision provide independent version/threshold approval. Reviewers cannot mutate datasets/models; editors cannot approve; self-approval is denied.
+- TrainingConfig adds calibration (none/sigmoid), ensemble and compare_selectors. Calibration reserves rows before selection. Result metadata includes the chosen candidate, selector, calibration rows and held-out intervals.
+- PUT /deployments/{version_id} accepts optional threshold for binary classifiers. When review policy is active, approval must match the exact version and threshold.
+- GET /models/{id}/card exports model metadata and configuration. Report JSON contains configuration, experiment and charts. PDF/HTML/JSON accept include_shap=true in Full and return a clear validation error when that optional dependency is unavailable.
+- GET/POST /operations/schedules and POST /operations/schedules/{id}/run control bounded monitoring. GET /operations/notifications and POST /notifications/{id}/read provide scoped delivery history and acknowledgement.
+- POST /maintenance is operator-only GitHub OIDC, not a workspace session route. It runs bounded retention, due monitoring, storage-budget checks and a configured encrypted daily backup. Free hosting may delay scheduled work.
+- GET /runtime exposes the public profile, source revision and configured limits. GET /auth/client-identity is owner-scoped and returns a fingerprint/source for provider spoof verification, without publishing the client address.

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { humanNumber } from '../api'
 import { Button, Field, PageHeading, Panel } from '../components/ui'
+import { learningNotes } from '../learning-notes'
 
 const lessons = [
   ['Supervised and unsupervised learning', 'Supervised learning has labelled outcomes. Classification predicts a class while regression predicts a number. Unsupervised learning looks for structure in unlabelled inputs.', 'Which task predicts house prices?', 'Regression, because the outcome is quantitative. Grouping homes without target labels is clustering.'],
@@ -20,6 +21,8 @@ const lessons = [
   ['Regularization', 'Add a penalty to the objective. Ridge uses Σ w² and shrinks coefficients. Lasso uses Σ |w| and can push some coefficients to zero.', 'How do you choose a penalty strength?', 'Tune it on training folds or validation data, then use a separate test set for the final estimate.'],
   ['Cross-validation', 'Divide training rows into k folds. Fit on k − 1 folds and score the remaining fold until every fold has served as validation. Fit preprocessing within each fold.', 'Where does the test set belong?', 'Keep test rows separate from cross-validation and model selection.'],
   ['Evaluation metrics', 'Precision measures how many predicted positives are correct. Recall measures how many actual positives are found. F1 is their harmonic mean. MAE averages absolute error for regression.', 'Why report macro F1 for an imbalanced dataset?', 'It averages per-class F1 equally, making poor performance on smaller classes visible.'],
+  ['Boosting and ensembles', 'Boosting fits sequential corrections. Voting combines independently trained models. Both require held-out evaluation and can still fail under distribution shift.', 'Does an ensemble guarantee better accuracy?', 'No. Validate the ensemble against its components on the same split and account for its extra complexity.'],
+  ['Probability calibration', 'Calibration compares estimated probabilities with observed frequencies. Fit calibration on separate rows and assess it on held-out data. A threshold controls the final decision.', 'Can calibration use the final test labels?', 'No. Keep calibration fitting separate from the final test set to preserve an honest estimate.'],
 ]
 const demos = ['Gradient descent', 'Decision boundary', 'Clustering iterations', 'Polynomial overfitting', 'PCA']
 const linearX = [-2, -1.5, -1, -.5, 0, .5, 1, 1.5, 2]
@@ -151,7 +154,12 @@ export default function LearningLab() {
     <div className="split equal"><Panel title="Concepts" className="stack">
       <Field label="Topic"><select value={topic} onChange={(event) => setTopic(Number(event.target.value))}>
         {lessons.map(([heading], index) => <option value={index} key={heading}>{heading}</option>)}</select></Field>
-      <div className="prose-content"><h3>{lessons[topic][0]}</h3><p>{lessons[topic][1]}</p></div>
+      <div className="prose-content"><h3>{lessons[topic][0]}</h3><p>{lessons[topic][1]}</p>
+        <h4>Mathematics</h4><p>{learningNotes[topic][0]}</p>
+        <h4>Computational cost</h4><p>{learningNotes[topic][1]}</p>
+        <h4>Worked example</h4><p>{learningNotes[topic][2]}</p>
+        <p className="muted">n = rows, d = features, k = classes/clusters/neighbors, t = iterations, B = trees. Costs are teaching estimates and depend on the implementation.</p>
+      </div>
     </Panel><Panel title="Viva preparation"><div className="stack prose-content">{lessons.map(([heading, , question, answer]) =>
       <details key={heading}><summary>{question}</summary><p>{answer}</p></details>)}</div></Panel></div></div>
   </>

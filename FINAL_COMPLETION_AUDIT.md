@@ -1,60 +1,35 @@
-# ModelForge AI final completion audit
+# ModelForge AI completion audit
 
-## Baseline and evidence policy
+The owner authorized completion of pending features, security fixes, public GitHub updates and redeployment on free hosting. Existing public/MIT and database-credential permissions persist.
 
-This engineering pass starts at commit 76c9ae0 with a clean worktree. Existing reports describe the previous verification pass. Fresh execution evidence and remaining work will be recorded below before this milestone is complete.
+## Implementation closure
 
-## Phase plan and source findings
+| Area | Current result |
+| --- | --- |
+| Dataset workflow | Bounded CSV/XLSX/JSON upload, versions, profiles, quality/leakage guidance, comparisons and preprocessing templates |
+| Training and AutoML | Fitted pipelines, all supported selection metrics and search strategies, voting ensembles and feature-selector comparisons |
+| Evaluation | Separate-partition calibration, bootstrap intervals, reliability bins, threshold diagnostics and real fitted outputs |
+| Explainability/reports | Permutation and bounded original-input SHAP, model cards, PDF/HTML/JSON diagnostic exports; Full-only SHAP remains explicit |
+| MLOps/collaboration | Memberships, invitation codes, workspace switching, editor/reviewer roles, independent promotions, rollback history and API playground |
+| Monitoring | Scheduled in-app drift/latency/error delivery, deduplication, acknowledgement, history, retention and storage-budget warning |
+| Education/reproducibility | Seventeen worked topics, five exercised demos, DVC public-example pipeline and lock |
+| Security | Affected dependencies removed/disabled, patched minimal images, non-root execution, shared quotas, tenant tests, safe proxy defaults and hard job isolation |
+| Recovery | PostgreSQL migration/drift checks, real queue/tracking/restarts, plain and encrypted restoration to fresh databases |
+| Delivery | Existing public MIT repository and free live app; this revision's hosted acceptance is recorded in PROJECT_STATUS.md/TEST_REPORT.md |
 
-1. Audit the application, locks, migration chain, deployment configuration and existing reports. Inspect actual entry points and preserve the existing design and fitted pipeline contracts.
-2. Complete high-priority dataset guidance with an explicit descriptive quality score, target suitability and leakage warnings, version comparison and downloadable reports.
-3. Extend the tested estimator catalog with Extra Trees, Histogram Gradient Boosting and regression KNN. Add per-candidate training time, cross-validation scores, complexity and overfitting context. Exercise the AutoML mode matrix.
-4. Strengthen account lifecycle, shared request quotas and scheduled retention. Use the configured database for atomic counters across API instances so the Portfolio profile remains independent of Redis. Add owned workspace erasure with reauthentication and active-job guards.
-5. Improve evaluation controls and explanation honesty, including a binary threshold analysis using saved held-out outputs and categorical explanations where supported by bounded model-based perturbation.
-6. Expand real browser workflows, accessibility checks, security scans, migration, database, worker, persistence, load and recovery evidence. Record failures and external blockers explicitly.
-7. Complete architecture, API, contribution, changelog, security policy and GitHub templates. Prepare CI security scans, backup procedures, publication manifest and genuine application screenshots.
-8. Inspect connected hosting and GitHub authentication. Determine costs and prepare exact deployment inputs. Public publication requires explicit approval after the manifest and scan results are available. Paid infrastructure and billing changes require separate approval. Run hosted acceptance only after deployment is authorized and accessible.
+## Current evidence
 
-## Independently inspected baseline
+- 86 base Python tests pass, with optional UMAP skipped there.
+- 60 Linux Full ML tests pass, including UMAP and supported optional model paths.
+- Ruff, frontend lint/typecheck, three frontend tests and build pass.
+- Ten Playwright tests pass, including independent reviewer actions and live API playground predictions.
+- Four Python advisory audits and npm audit pass. Container scan gates retain their original severity thresholds and no CVE ignore list.
+- Real PostgreSQL, Redis/Celery and MLflow artifacts survive tested service restarts.
+- Plain and age-encrypted backup archives restore into separate local databases with model bytes and the current migration revision.
+- DVC repro executes the public example and writes the reproducibility lock without a remote or private data.
 
-- The API scopes reads and writes using the authenticated workspace. Reference datasets are explicitly read-only. Dataset uploads validate schema and bounds and the inference API accepts platform-fitted artifacts.
-- Training splits before pipeline fitting and uses training-fold cross-validation and separate validation model selection. Numeric SMOTE lives inside the fitted training pipeline. Unsupervised estimators describe fitted diagnostics and transductive estimators are excluded from prediction.
-- The current estimator catalog lacks Extra Trees, Histogram Gradient Boosting and regression KNN from the new brief.
-- Request limits currently use an in-memory deque in backend/app/auth.py. That state is private to each process.
-- backend/app/retention.py provides operator-run expiry cleanup. Account erasure and automatic cleanup are absent.
-- Dataset profiles expose dimensions, missing counts, duplicates and previews. Target-aware recommendations, a quality score and version comparison need actual implementation.
-- Docker stores dataset and artifact bytes in the database and prepares demo models at image build time. The existing Full smoke script covers real Celery, tracking and restarts, but its previous pass is historical evidence.
-- There is an existing MIT license in the repository. This pass preserves it pending the owner's license decision.
+## What remains outside completed code
 
-## Current status
+The new private Neon backup bucket is ready. Automatic approval review rejected saving its separate storage credentials in Render because prior consent covered database secrets only. Activation needs explicit owner consent; the code and local recovery are concrete and tested.
 
-The primary implementation and local verification are complete. The owner approved public publication with MIT, free deployment and the Render credential transfer, and completed Vercel access verification. The source is public at [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI). The [live Portfolio app](https://modelforge-ai-eight.vercel.app) passed bounded hosted workflow, tenant-isolation and restart-persistence acceptance. Production gates remain below. [Current deployment evidence](PROJECT_STATUS.md)
-
-## Expanded brief assessment
-
-1. **Repository audit · Implemented and verified.** The existing source, lockfiles, migration chain and reports were inspected. The clean baseline was recorded before edits. This file tracks the phase plan and current limitations.
-2. **Core workflow · Implemented and verified within the recorded scope.** Eight Playwright tests execute actual application APIs, all 19 pages on desktop and mobile, classification and regression upload-to-prediction workflows, preprocessing, registry activation, quality reports and guest reset. Every possible input combination and every control on every page has not been exhaustively tested.
-3. **Dataset guidance · Implemented and verified.** ml_engine/quality.py exposes assess and compare_versions. Backend routes enforce authenticated version ownership. Dataset Studio shows the transparent score, target suitability, missingness, imbalance, outliers and possible leakage warnings, JSON download and version differences. TrainingPage applies an explicit template and requires a click to accept task guidance. tests/test_advanced.py tests actual data properties and the API report. Semantics such as grouped and temporal leakage require domain review.
-4. **ML engine · Implemented and verified for the base catalog.** ml_engine/estimators.py adds Extra Trees, Histogram Gradient Boosting and regression KNN. The existing parametrized catalog test executes these additions. Split, unseen-category, SMOTE, metric and serialization regression tests remain passing. Optional boosted estimators remain dependency-gated. UMAP is pending.
-5. **Advanced AutoML · Partial with verified mode coverage.** test_automl_mode_matrix executes Quick, Balanced and Advanced modes for classification and regression, verifies the validation winner and checks recorded fold scores, duration and transformed feature counts. The UI presents generalization gaps and bounded budgets. Ensembles, automatic feature-selector pairing and the full metric/search-space matrix remain pending.
-6. **Evaluation and explainability · Partial with verified additions.** test_binary_thresholds_use_full_held_out_outputs compares each threshold's confusion matrix with scikit-learn. The UI labels this as holdout exploration and keeps serving behavior stable. The categorical SHAP smoke uses the actual fitted original-input pipeline and checks additivity and valid categorical perturbations. Independent calibration, operational threshold approval, confidence intervals and full report/plot parity remain pending.
-7. **MLOps · Partial.** Existing tracking, registry, aliases, serving, monitoring and reports remain in place. Expiring keys, audit events for alias/promotion lifecycle actions, scoped activity history and copyable inference examples were added. The Full smoke tests real Redis execution, failed and cancelled jobs, tracking artifacts and service restarts. Separate approver roles, scheduled drift notifications and a standalone interactive API playground remain pending.
-8. **Security and privacy · Partial with verified controls.** auth.rate_limit uses shared atomic database reservations. API keys expire, account erasure reauthenticates and refuses active jobs, scheduled retention removes eligible records and preserves active owners, and stored artifacts have a workspace quota. Container and dependency advisories remain documented release gates. Broad public proxy/edge behavior and organizational privacy policy require hosted validation.
-9. **Frontend and demo · Implemented and verified within the browser suite.** The design and themes were preserved. Guided classification/regression entry points, template controls, guest reset, inference copying and deployment/model history use real state. Axe found and verified fixes for sidebar contrast and table keyboard access. Seventeen genuine PNG captures include every view named in the brief. Formal assistive-technology testing remains pending.
-10. **QA · Partial with current evidence.** Backend, frontend, browser, migrations, SHAP, database, broker, tracking, restart persistence, backup restore and bounded load have executed results. The report distinguishes unresolved hard-limit behavior and security scan findings from passing checks. Hosted CI and production soak tests are pending.
-11. **Cloud deployment · Portfolio deployed and bounded acceptance passed.** Vercel Hobby serves the frontend, Render Free serves the Docker API in My Workspace, and Neon Free stores PostgreSQL data in Singapore. Explicit credential-transfer approval and owner-completed GitHub/email verification resolved access blockers. CSV upload, real classification training, registration, API-key single/batch inference and cross-workspace rejection passed. Dataset/model hashes, session, registry and inference survived a fresh backend deployment. No external S3 adapter or hosted continuous worker is provisioned.
-12. **CI/CD · Hosted application and Compose checks passed.** The corrected run passed both jobs after pinning Playwright's runner to Ubuntu 24.04. Security scanner failures are retained. Render deployment is deliberately manual and Vercel links to GitHub main. The optional production-environment hook workflow still requires configured protection, provider hooks and deploy-state checks before use.
-13. **Publication assets · Published with MIT.** Documentation, GitHub issue/PR templates, real screenshots and the exact publication manifest are public. The owner confirmed MIT and public publication. Gitleaks found no leaks in staged changes or the six-commit publication history.
-14. **Final report · Delivered locally.** FINAL_ENGINEERING_REPORT.md contains evidence-based readiness labels, implementation coverage, security limits, deployment status and remaining actions.
-
-## Remaining work, impact and exact action
-
-The constrained Portfolio profile also passed its final smoke test. It trained and persisted a numeric SMOTE classifier and retained saved records and inference after an API restart under the unchanged 0.10 CPU and 512 MiB cap. The measured container peak was 176,852,992 bytes. Cold startup on this busy shared host required a longer bounded readiness allowance. This remains a local workload sample.
-
-- **Completed · Portfolio publication and hosted acceptance.** Public MIT source and the free app are live. Exact HTTPS origins, hosted classification and prediction, cross-workspace rejection, public browser prediction and backend redeployment persistence passed. Treat this as bounded demo acceptance, with the production gates below remaining open.
-- **P0 · Image and upstream advisory gates.** Final frontend, PostgreSQL and Redis scans are clean at high/critical severity. The Full backend and worker each report 53 Debian high findings plus one optional LightGBM finding. MLflow retains 53 Debian high findings. The scanner reports no fixed versions for these remaining entries in the selected distribution. pip-audit also reports unpatched Pillow. Keep the documented image-math and external-model parsing paths unavailable, monitor fixes, rebuild supported base images and rerun scans. Broad production release remains gated.
-- **Verified worker hard-timeout recovery.** The first short per-task probe did not replace its child. The final harness uses a dedicated worker with the actual global hard-limit mechanism. Logs show the limit and SIGKILL, the child PID changes, the watchdog fails the stale record, and a job submitted after restoring the normal worker persists an experiment. The watchdog age is advanced deliberately to exercise the five-minute recovery policy without a five-minute sleep.
-- **P1 · Hosted operations.** Configure verified client identity and edge abuse quotas, scheduled maintenance during service sleep, encrypted off-host backups, restore drills, observability, capacity budgets and incident response. Repeat the browser and persistence checks against the actual public origin.
-- **P2 · Collaboration and monitoring.** Define membership/approver roles and implement invitation, approval audit and retirement rules. Add a scheduler with workspace-scoped drift evaluation, configurable notifications and delivery history.
-- **P2 · ML workbench extensions.** Add calibrated probability evaluation and approved serving thresholds, confidence intervals, automatically paired feature comparisons, broader SHAP datasets and report visual parity. Add original configuration to downloadable model cards while preserving their existing dataset, metric and intended-use content.
-- **P2 · Optional storage and education.** Add a retry-safe private object-storage adapter when volume warrants it. Expand Learning Lab derivations and demonstrations topic by topic. Add optional UMAP and DVC after hosted acceptance.
+The free public deployment stays Portfolio. Full Redis/Celery/MLflow and heavier UMAP/SHAP paths are locally available and verified; no paid worker is created. Free-tier cold starts, quotas, best-effort schedules and lack of uptime SLA remain provider constraints. Formal human accessibility assessment, broader capacity/soak testing and ongoing incident ownership cannot be certified by this bounded pass. LightGBM remains disabled until a fixed upstream release.

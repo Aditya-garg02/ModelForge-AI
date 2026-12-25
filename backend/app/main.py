@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from threading import Event, Thread
 
@@ -14,9 +15,11 @@ from starlette.concurrency import run_in_threadpool
 from .config import settings
 from .db import SessionLocal
 from .models import Job, utcnow
-from .routes import accounts, data, experiments, models
+from .routes import accounts, collaboration, data, experiments, models, operations
+from .operations import scheduled_operations
 from .services import seed_demo
 from .retention import scheduled_cleanup
+from .maintenance import router as maintenance_router
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +40,8 @@ async def lifespan(_):
         else:
             await run_in_threadpool(seed_demo)
     stop = Event()
+    monitoring = Thread(target=scheduled_operations, args=(stop,), daemon=True, name="monitoring")
+    monitoring.start()
     cleanup = None
     if settings().automatic_retention:
         cleanup = Thread(target=scheduled_cleanup, args=(stop, settings().retention_interval_seconds),
@@ -46,6 +51,7 @@ async def lifespan(_):
         yield
     finally:
         stop.set()
+        await run_in_threadpool(monitoring.join, 10)
         if cleanup is not None:
             await run_in_threadpool(cleanup.join, 10)
 
@@ -76,6 +82,7 @@ class BodyLimit:
 
 app = FastAPI(title="ModelForge AI", version="0.1.0", lifespan=lifespan,
               docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url="/api/redoc")
+app.include_router(maintenance_router, prefix="/api")
 app.add_middleware(BodyLimit, limit=settings().max_upload_mb * 1024 * 1024 + 65536)
 app.add_middleware(CORSMiddleware, allow_origins=[origin.strip() for origin in settings().cors_origins.split(",")],
                    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
@@ -87,6 +94,9 @@ async def protect_response(request: Request, call_next):
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Content-Security-Policy"] = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -113,5 +123,13 @@ def health():
     return {"status": "operational", "database": "connected", "profile": settings().profile}
 
 
-for routes in (accounts, data, experiments, models):
+@app.get("/api/runtime")
+def runtime():
+    return {"revision": os.getenv("RENDER_GIT_COMMIT", "local"), "profile": settings().profile,
+            "isolated_training": settings().isolate_training, "max_rows": settings().max_rows,
+            "upload_mb": settings().max_upload_mb, "max_total_storage_mb": settings().max_total_storage_mb,
+            "lightgbm": "disabled pending upstream security fix", "monitoring_channel": "in-app"}
+
+
+for routes in (accounts, data, experiments, models, collaboration, operations):
     app.include_router(routes.router, prefix="/api")

@@ -1,0 +1,111 @@
+import { expect, test } from '@playwright/test'
+test.use({actionTimeout:15000})
+
+test('calibrated training, independent approval, API playground and drift inbox', async ({ page, request, browser }) => {
+  test.setTimeout(120000)
+  const suffix = Date.now().toString()
+  async function account(label: string) {
+    const email = label + suffix + '@example.test'
+    const response = await request.post('/api/auth/register', {data:{email,password:'Browser-completion-pass-123'}})
+    expect(response.status()).toBe(201)
+    return {email, ...(await response.json())}
+  }
+  const owner = await account('owner')
+  const reviewer = await account('reviewer')
+  const headers = {Authorization:'Bearer '+owner.token}
+  await request.patch('/api/auth/workspace',{headers,data:{name:'Approval workspace '+suffix}})
+  const samples = await (await request.get('/api/datasets',{headers})).json()
+  const iris = samples.find((row:{source:string}) => row.source === 'iris')
+  const source = await (await request.get('/api/datasets/versions/'+iris.version_id+'/download',{headers})).text()
+  const binary = source.split('\n').filter((line) => !line.includes('virginica')).join('\n')
+  const upload = await request.post('/api/datasets',{headers,multipart:{
+    file:{name:'Binary calibration.csv',mimeType:'text/csv',buffer:Buffer.from(binary)},
+  }})
+  expect(upload.status()).toBe(201)
+  const uploaded = await upload.json()
+  await page.addInitScript((token) => { if (!localStorage.getItem('modelforge-session')) localStorage.setItem('modelforge-session',token) }, owner.token)
+  await page.goto('/workspace/training?dataset='+uploaded.version_id)
+  await expect(page.getByRole('heading',{name:'Model Training',exact:true})).toBeVisible()
+  await page.getByRole('combobox',{name:'Algorithm',exact:true}).selectOption('logistic')
+  await page.getByRole('combobox',{name:'Target column',exact:true}).selectOption('target')
+  await page.getByText('Calibration and candidate comparisons',{exact:true}).click()
+  await page.getByRole('combobox',{name:'Probability calibration',exact:true}).selectOption('sigmoid')
+  await page.getByRole('listbox',{name:'Compare feature selectors · up to three',exact:true}).selectOption(['none','kbest'])
+  await page.getByRole('button',{name:'Start training'}).click()
+  await expect(page.getByRole('link',{name:'View evaluation'})).toBeVisible({timeout:60000})
+  await page.getByRole('link',{name:'View evaluation'}).click()
+  await expect(page.getByText(/95% bootstrap interval for Accuracy/)).toBeVisible()
+  await expect(page.getByText(/Probability calibration: Sigmoid/)).toBeVisible()
+  const expId = new URL(page.url()).searchParams.get('run')
+  expect(expId).toBeTruthy()
+  const registered = await request.post('/api/models',{headers,data:{name:'Reviewed browser model',experiment_id:expId}})
+  expect(registered.status()).toBe(201)
+  const version = (await registered.json()).versions[0].id
+  await page.goto('/workspace/settings')
+  await page.getByLabel('Collaborator email').fill(reviewer.email)
+  await page.getByRole('button',{name:'Create invitation code'}).click()
+  const code = await page.getByLabel('One-use invitation code · expires in 7 days').inputValue()
+  await page.getByRole('checkbox',{name:'Require independent promotion approval'}).check()
+  await page.getByRole('combobox',{name:'Version to review',exact:true}).selectOption(version)
+  await page.getByLabel('Serving threshold · optional, binary only').fill('0.6')
+  await page.getByRole('button',{name:'Request promotion approval'}).click()
+  await expect(page.getByRole('cell',{name:'pending',exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Approve',exact:true})).toHaveCount(0)
+  const reviewContext = await browser.newContext()
+  const reviewPage = await reviewContext.newPage()
+  await reviewPage.addInitScript((token) => { if (!localStorage.getItem('modelforge-session')) localStorage.setItem('modelforge-session',token) }, reviewer.token)
+  await reviewPage.goto('/workspace/settings')
+  await reviewPage.getByLabel('Invitation code',{exact:true}).fill(code)
+  await reviewPage.getByRole('button',{name:'Accept invitation'}).click()
+  await reviewPage.getByText('Approval workspace '+suffix,{exact:false}).locator('..').getByRole('button',{name:'Open workspace'}).click()
+  await reviewPage.waitForURL('**/workspace')
+  await reviewPage.goto('/workspace/settings')
+  await reviewPage.getByLabel('Review comment').fill('Inspected calibration, validation and held-out results.')
+  await reviewPage.getByRole('button',{name:'Approve',exact:true}).click()
+  await expect(reviewPage.getByRole('cell',{name:'approved',exact:true})).toBeVisible()
+  await expect(reviewPage.getByRole('button',{name:'Save monitoring schedule'})).toHaveCount(0)
+  await reviewContext.close()
+  await page.goto('/workspace/deploy')
+  await page.getByRole('combobox',{name:'Model version',exact:true}).selectOption(version)
+  await page.getByLabel('Binary serving threshold · optional').fill('0.6')
+  await page.getByRole('button',{name:'Activate',exact:true}).click()
+  await expect(page.getByText('Deployment activated',{exact:true})).toBeVisible()
+  const key = (await (await request.post('/api/keys',{headers,data:{name:'Browser playground'}})).json()).key
+  const features = {'sepal length (cm)':5.1,'sepal width (cm)':3.5,'petal length (cm)':1.4,'petal width (cm)':0.2}
+  await page.getByText('Interactive API playground',{exact:true}).click()
+  await page.getByLabel('Playground API key').fill(key)
+  await page.getByLabel('Playground JSON request').fill(JSON.stringify({features}))
+  await page.getByRole('button',{name:'Send test request'}).click()
+  await expect(page.locator('pre').filter({hasText:'setosa'})).toBeVisible()
+  const deployed = (await (await request.get('/api/deployments',{headers})).json())[0]
+  await request.post('/api/inference/'+deployed.id+'/batch',{headers:{'X-API-Key':key},
+    data:{rows:Array.from({length:12},()=>Object.fromEntries(Object.keys(features).map((name)=>[name,100])))}})
+  await page.goto('/workspace/settings')
+  await page.getByRole('combobox',{name:'Experiment to monitor',exact:true}).selectOption(expId!)
+  await page.getByRole('button',{name:'Save monitoring schedule'}).click()
+  await page.getByRole('button',{name:'Run now',exact:true}).click()
+  await expect(page.getByRole('cell',{name:'Dataset drift detected',exact:true})).toBeVisible()
+  await page.getByRole('button',{name:'Mark read',exact:true}).click()
+  await expect(page.getByRole('cell',{name:'Read',exact:true})).toBeVisible()
+})
+
+test('all teaching demos and seventeen worked topics remain usable', async ({page}) => {
+  await page.goto('/workspace/learning')
+  for (const name of ['Gradient descent','Decision boundary','Clustering iterations','Polynomial overfitting','PCA']) {
+    await page.getByRole('button',{name,exact:true}).click()
+    const slider = page.getByRole('slider')
+    const before = await slider.inputValue()
+    await slider.focus()
+    await slider.press('ArrowRight')
+    expect(await slider.inputValue()).not.toBe(before)
+    await expect(page.locator('.recharts-surface').first()).toBeVisible()
+    await expect(page.getByRole('main')).not.toContainText('NaN')
+  }
+  const topic = page.getByRole('combobox',{name:'Topic',exact:true})
+  await expect(topic.locator('option')).toHaveCount(17)
+  for(let index=0;index<17;index++){
+    await topic.selectOption(String(index))
+    await expect(page.getByRole('heading',{name:'Mathematics',exact:true})).toBeVisible()
+    await expect(page.getByRole('heading',{name:'Worked example',exact:true})).toBeVisible()
+  }
+})

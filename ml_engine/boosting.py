@@ -51,8 +51,6 @@ def optional_algorithms():
         search = {"n_estimators": (10, 100, 40), "max_depth": (1, 8, 4)}
         result["classification"]["xgboost"] = ("XGBoost", XGBoostLabels, search)
         result["regression"]["xgboost"] = ("XGBoost Regressor", xgb_regressor, search)
-    if find_spec("lightgbm"):
-        search = {"n_estimators": (10, 100, 40), "max_depth": (1, 8, 4)}
-        result["classification"]["lightgbm"] = ("LightGBM", lightgbm_classifier, search)
-        result["regression"]["lightgbm"] = ("LightGBM Regressor", lightgbm_regressor, search)
+    # LightGBM through 4.7.0 has an unpatched model-parser advisory. Do not
+    # advertise it even if a developer has independently installed the package.
     return result

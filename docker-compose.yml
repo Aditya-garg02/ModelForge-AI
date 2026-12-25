@@ -3,7 +3,7 @@ x-app: &app
   build:
     context: .
     dockerfile: backend/Dockerfile
-    target: ${MF_DOCKER_TARGET:-demo}
+    target: ${MF_DOCKER_TARGET:-portfolio}
   environment:
     MF_DATABASE_URL: postgresql+psycopg://modelforge:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/modelforge
     MF_PROFILE: ${MF_PROFILE:-demo}

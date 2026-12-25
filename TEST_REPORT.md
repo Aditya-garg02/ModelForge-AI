@@ -1,5 +1,28 @@
 # ModelForge AI test report
 
+## Current completion pass · December 25, 2026
+
+- Base: 86 pytest tests passed, one optional UMAP test skipped; Ruff passed.
+- Linux Full ML: 60 tests passed, including actual UMAP, model serialization, all supervised selection metrics and grid/random/Optuna combinations.
+- Frontend: lint, typecheck, three unit tests and production build passed. Ten Playwright tests passed in 1.5 minutes, including calibration, independent reviewer actions, threshold activation, API playground and delivered drift notices.
+- SQLite and real PostgreSQL migrated to c7fc7e9ad057 and passed Alembic drift checks.
+- Actual Redis/Celery, MLflow REST/UI, byte-identical artifact mirroring and database/session/model persistence across service restarts passed.
+- PostgreSQL custom-format backup restored into a fresh database with matching counts/model bytes. The streaming age-encrypted fixture also restored to a new isolated database: 6 datasets, 6 experiments, 30,151 model-artifact bytes, revision c7fc7e9ad057.
+- DVC repro completed the attributed public Iris stage and generated dvc.lock. Accuracy was 0.9333333333333333 with the recorded seed/configuration.
+- Four exact Python locks and the npm lock passed advisory audits. Portfolio, Full/worker, tracking, frontend, PostgreSQL and Redis all passed the high/critical image scans. Gitleaks reported no findings in the staged release or the existing history.
+- With 0.1 CPU and 512 MiB, Portfolio trained on Iris, predicted setosa and cancelled a second job in 80.83 seconds total. Peak memory measured 466,325,504 bytes. The container did not run out of memory.
+- A hard task timeout forced Celery to replace its worker child. The watchdog failed the interrupted run and the next training job persisted successfully.
+- Under a bounded local load all 24 requests succeeded at concurrency four. Median latency was 250 ms and p95 was 747 ms. The first 1,000-row batch passed and the next hit the weighted quota as expected.
+- After deferring UMAP imports, its Linux transform test passed again. DVC confirmed the pipeline and outputs were up to date.
+
+Intermediate failures were resolved rather than hidden: installed the required Playwright browser, corrected test selectors/form input, made approval UI state responsive, added MLflow's server HTTP dependency, replaced the affected PostgreSQL 17 client with 18, removed unnecessary pip (and its stale embedded build SBOM), and deferred UMAP imports off service startup. The encrypted-recovery helper uses a read-only, network-disabled decryptor and preserves the host recovery-key permissions.
+
+Cloud backup activation remains blocked by automatic approval review pending explicit consent to store separate S3 credentials in Render. GitHub/live acceptance for this source revision is appended when completed. Free-hosting load is bounded evidence, not a production-capacity certificate.
+
+## Historical evidence from prior revisions
+
+The following records describe earlier source and are superseded by the current pass where status differs.
+
 ## Publication and hosted deployment · December 25, 2026
 
 The owner approved public publication with MIT and free deployment. The public GitHub repository and initial main commit were verified. The first application workflow exposed an unsupported Ubuntu 26.04 runner for Playwright 1.58.2. After pinning the application job to Ubuntu 24.04, the [corrected verification run](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51759844899) passed both application and Compose smoke jobs. Application checks included migrations, Ruff, 58 Python tests, frontend lint, typecheck, three Vitest tests, build and eight Playwright tests. Compose exercised actual PostgreSQL, Redis, Celery, MLflow, backup restoration and worker recovery. The [security workflow](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51759844768) passed the frontend, PostgreSQL and Redis image jobs and failed the Portfolio, Full, MLflow and Python advisory jobs at retained thresholds.

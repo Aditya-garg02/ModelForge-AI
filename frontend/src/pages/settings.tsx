@@ -4,6 +4,8 @@ import { apiDocs, errorText, json, request, useSession } from '../api'
 import { useToast } from '../components/toast'
 import { Badge, Button, ErrorNotice, Field, PageHeading, Panel } from '../components/ui'
 import type { Account } from '../types'
+import { Collaboration } from '../components/collaboration'
+import { MonitoringOperations } from '../components/monitoring-ops'
 
 export function AuthFields({ onSignedIn }: { onSignedIn: (account: Account) => void }) {
   const [register, setRegister] = useState(false)
@@ -49,14 +51,16 @@ export function SettingsPage() {
     {error && <ErrorNotice error={error}/>}
     <div className="split equal"><Panel title="Workspace" action={<Badge tone="violet">{account.guest ? 'Guest' : 'Private'}</Badge>}>
       <form className="form-bar" onSubmit={rename}><Field label="Workspace name"><input required maxLength={100}
-        value={name} onChange={(event) => setName(event.target.value)}/></Field><Button disabled={pending} type="submit">Save name</Button></form>
+        value={name} disabled={account.role !== undefined && account.role !== 'owner'} onChange={(event) => setName(event.target.value)}/></Field><Button disabled={pending || (account.role !== undefined && account.role !== 'owner')} type="submit">Save name</Button></form>
     </Panel><Panel title={account.guest ? 'Open a private workspace' : 'Account'} className="stack">
       {account.guest ? <><p className="muted">Your guest session expires after 24 hours. Signing in opens your separate private workspace.</p>
         <AuthFields onSignedIn={signIn}/></> : <><p>{account.email}</p><div className="actions"><Button onClick={async () => {
           try { await signOut() } catch (err) { setError(errorText(err)) }
         }}>Sign out</Button></div></>}
     </Panel></div>
-    <Panel className="mt-4" title={account.guest ? 'Reset guest workspace' : 'Delete account and workspace'}
+    <Collaboration/>
+    <MonitoringOperations/>
+    {(account.guest || !account.role || account.role === 'owner') && <Panel className="mt-4" title={account.guest ? 'Reset guest workspace' : 'Delete account and workspace'}
       description="Permanently removes your uploads, models, deployments, predictions, keys, and account. Cancel active training first.">
       <form className="stack" onSubmit={async (event) => {
         event.preventDefault(); setPending(true); setError('')
@@ -73,7 +77,7 @@ export function SettingsPage() {
           {account.guest ? 'Permanently reset guest workspace' : 'Permanently delete my account'}
         </Button>
       </form>
-    </Panel>
+    </Panel>}
   </>
 }
 

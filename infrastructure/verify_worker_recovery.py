@@ -41,6 +41,10 @@ def main():
         subprocess.run(compose + ["up", "-d", "--wait", "--wait-timeout", "180", "worker"], check=True)
     if probe is None:
         raise RuntimeError("The timeout probe failed. The normal worker has been restored.")
+    # Bringing the normal worker back may recreate its API dependency after an image update.
+    backend = subprocess.check_output(compose + ["ps", "-q", "backend"], text=True).strip()
+    subprocess.run(["docker", "cp", "infrastructure/worker_recovery.py", backend + ":/tmp/worker_recovery.py"], check=True)
+    execute = ["docker", "exec", "-e", "PYTHONPATH=/app", backend, "python", "/tmp/worker_recovery.py"]
     output = subprocess.check_output(execute + ["--resume", probe["recovery_job"]], text=True)
     recovery = json.loads(output.strip().splitlines()[-1])
     print(json.dumps({**probe, **recovery}))

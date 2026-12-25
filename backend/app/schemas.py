@@ -33,6 +33,9 @@ class TrainingConfig(BaseModel):
     select_k: int = Field(5, ge=1, le=50)
     class_weight: bool = False
     smote: bool = False
+    calibration: Literal["none", "sigmoid"] = "none"
+    ensemble: bool = False
+    compare_selectors: list[Literal["none", "kbest", "mutual_information", "pca"]] = Field(default_factory=list, max_length=3)
     params: dict[str, Parameter] = Field(default_factory=dict, max_length=12)
     search: Literal["none", "grid", "random", "optuna"] = "none"
     search_space: dict[str, list[Parameter]] = Field(default_factory=dict, max_length=6)
@@ -77,6 +80,10 @@ class RegisterModel(BaseModel):
 
 class AliasUpdate(BaseModel):
     alias: Literal["champion", "challenger"] | None
+
+
+class DeploymentOptions(BaseModel):
+    threshold: float | None = Field(None, ge=0.01, le=0.99)
 
 
 class NameInput(BaseModel):

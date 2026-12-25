@@ -113,3 +113,16 @@ A successful online migration requires a Neon role with DDL access. Database-bac
 ```
 
 Once the operator has reviewed the proposed counts and confirmed the database, `--apply` performs the bounded deletion. Soft-deleting a dataset or model hides it and preserves its associated historical records for audit. See [security review](SECURITY_REVIEW.md) for remaining production gates.
+
+
+## Current operational update
+
+The public app stays Vercel Hobby + Render Free + Neon Free. The API remains in My Workspace with exact HTTPS CORS, TLS PostgreSQL and the Portfolio target. The optional Full stack is local; do not buy a worker to reproduce it.
+
+Use MF_ISOLATE_TRAINING=true and MF_MAX_TOTAL_STORAGE_MB=256 for the bounded public deployment. ASGI proxy parsing is disabled. Keep MF_TRUSTED_CLIENT_HEADER=none unless the actual private ingress and edge-header replacement have been verified.
+
+The public maintenance workflow uses GitHub OIDC and requires MF_MAINTENANCE_ENABLED=true. No database password is stored in GitHub. It runs six-hour bounded retention/monitoring/storage checks and creates at most one configured encrypted backup daily.
+
+Cloud backups require a private bucket, AWS-standard S3 credentials, MF_BACKUP_BUCKET and MF_BACKUP_PUBLIC_KEY. Never deploy the recovery identity. Current activation awaits explicit permission for the separate storage credentials after automatic approval review rejected their transfer to Render. Keep a secure offline copy of data/recovery/modelforge-backup.key.
+
+To recover, use infrastructure/restore_encrypted_backup.py with an encrypted archive, the local identity and an isolated Compose project. It creates a new mf_recovery_* database. It does not restore over production. Seven 32-MiB daily archives fit within the documented free storage allowance. Provider restore history, cold starts and schedule guarantees remain governed by the free plan.

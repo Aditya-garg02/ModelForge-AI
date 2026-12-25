@@ -30,7 +30,8 @@ def get_experiment(db, exp_id, owner):
 
 def pack_experiment(exp, job=None):
     return {"id": exp.id, "job_id": exp.job_id, "dataset_version_id": exp.dataset_version_id,
-            "name": ALGORITHMS[exp.task][exp.algorithm][0], "algorithm": exp.algorithm, "task": exp.task,
+            "name": ALGORITHMS[exp.task].get(exp.algorithm, (exp.algorithm.replace('_', ' ').title(),))[0],
+            "algorithm": exp.algorithm, "task": exp.task,
             "duration": exp.duration, "created_at": exp.created_at, "demo": exp.workspace_id == DEMO_ID,
             **exp.result, **({"config": job.config, "logs": job.log} if job else {})}
 
@@ -213,7 +214,8 @@ def overview(space: Workspace = Depends(workspace), db: Session = Depends(get_db
     }
     events = db.scalars(select(Activity).where(Activity.workspace_id.in_(owners))
                         .order_by(Activity.created_at.desc()).limit(8))
-    history = [{"id": exp.id, "name": ALGORITHMS[exp.task][exp.algorithm][0], "task": exp.task,
+    history = [{"id": exp.id, "name": ALGORITHMS[exp.task].get(
+                    exp.algorithm, (exp.algorithm.replace("_", " ").title(),))[0], "task": exp.task,
                 "metrics": exp.result["metrics"], "created_at": exp.created_at, "demo": exp.workspace_id == DEMO_ID}
                for exp in reversed(newest)]
     return {"counts": counts, "history": history, "duration": db.scalar(select(func.sum(Experiment.duration)).where(

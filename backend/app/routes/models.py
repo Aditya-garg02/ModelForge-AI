@@ -6,21 +6,21 @@ import pandas as pd
 from fastapi import APIRouter, Depends, File, Header, HTTPException, UploadFile
 from fastapi.responses import Response
 from scipy.stats import ks_2samp
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ml_engine.data import clean, decode, load_frame
 
-from ..auth import DEMO_ID, digest, rate_limit, workspace
+from ..auth import DEMO_ID, digest, rate_limit, session_token, workspace
 from ..db import get_db
 from ..inference import predict
 from ..config import settings
 from ..models import (
-    ApiKey, Dataset, DatasetVersion, Deployment, Experiment, Model, ModelVersion, MonitoringEvent, Prediction,
-    SessionToken, Workspace, utcnow,
+    ApiKey, Dataset, DatasetVersion, Deployment, Experiment, Job, Model, ModelVersion, MonitoringEvent, Prediction,
+    PromotionReview, SessionToken, Workspace, utcnow,
 )
-from ..schemas import AliasUpdate, ApiKeyInput, BatchFeatures, Features, LabelInput, RegisterModel
+from ..schemas import AliasUpdate, ApiKeyInput, BatchFeatures, DeploymentOptions, Features, LabelInput, RegisterModel
 from ..services import activity
 from .experiments import get_experiment
 
@@ -38,7 +38,7 @@ def registry_item(db, model):
             "versions": [{"id": version.id, "version": version.version, "experiment_id": exp.id, "alias": version.alias,
                           "metrics": exp.result["metrics"], "schema": exp.result["schema"], "task": exp.task,
                           "dataset": dataset.name, "dataset_version": ds_version.version, "created_at": version.created_at,
-                          "deployable": exp.result["supports_prediction"],
+                          "deployable": exp.result["supports_prediction"] and exp.algorithm != "lightgbm",
                           "limitation": "Check predictions on data representative of your intended use."}
                          for version, exp, ds_version, dataset in versions]}
 
@@ -47,6 +47,33 @@ def registry_item(db, model):
 def models(space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     return [registry_item(db, model) for model in db.scalars(select(Model).where(
         Model.workspace_id.in_([space.id, DEMO_ID]), Model.deleted.is_(False)).order_by(Model.created_at.desc()))]
+
+
+@router.get("/models/{identifier}/card")
+def model_card(identifier: str, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+    import json
+    import platform
+    from importlib.metadata import version as package_version
+
+    model = db.scalar(select(Model).where(Model.id == identifier, Model.workspace_id.in_([space.id, DEMO_ID]),
+                                          Model.deleted.is_(False)))
+    if model is None:
+        raise HTTPException(404, "Model not found.")
+    rows = db.execute(select(ModelVersion, Experiment, Job).join(Experiment, ModelVersion.experiment_id == Experiment.id)
+                      .join(Job, Experiment.job_id == Job.id).where(ModelVersion.model_id == model.id)
+                      .order_by(ModelVersion.version.desc()).limit(25)).all()
+    body = {"name": model.name, "intended_use": model.intended_use, "python": platform.python_version(),
+            "dependencies": {name: package_version(name) for name in ("scikit-learn", "numpy", "pandas", "joblib")},
+            "versions": [{"version": row.version, "experiment_id": exp.id, "configuration": job.config,
+                          "selected_parameters": exp.result.get("parameters"), "metrics": exp.result["metrics"],
+                          "evaluation_basis": exp.result.get("basis"), "schema": exp.result.get("schema"),
+                          "calibration": exp.result.get("calibration", "none"), "alias": row.alias,
+                          "confidence_interval": exp.result.get("detail", {}).get("confidence_interval")}
+                         for row, exp, job in rows],
+            "limitations": "Validate on representative data. Bootstrap intervals describe the observed split only. "
+                           "Threshold approval does not establish probability calibration or suitability for high-impact use."}
+    return Response(json.dumps(body, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": "attachment; filename=model-card.json"})
 
 
 def get_model(db, identifier, owner):
@@ -93,6 +120,8 @@ def get_model_version(db, version_id, owner):
 @router.patch("/models/versions/{version_id}")
 def set_alias(version_id: str, body: AliasUpdate, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     version, model = get_model_version(db, version_id, space.id)
+    if body.alias == "champion":
+        approved_promotion(db, space, version.id)
     if body.alias:
         db.execute(update(ModelVersion).where(ModelVersion.model_id == model.id, ModelVersion.alias == body.alias)
                    .values(alias=None))
@@ -119,16 +148,21 @@ def artifact(exp_id: str, space: Workspace = Depends(workspace), db: Session = D
                     headers={"Content-Disposition": f"attachment; filename=modelforge-{exp.id}.joblib"})
 
 
-def infer(db, space_id, exp, rows, explain=False, deployment=None):
+def infer(db, space_id, exp, rows, explain=False, deployment=None, threshold=None):
     rate_limit(("prediction", space_id), 90)
+    rate_limit(("service-prediction-rows",), 10000, weight=len(rows))
     rate_limit(("prediction-rows", space_id), settings().max_prediction_rows_per_minute, weight=len(rows))
     try:
-        result = predict(db, space_id, exp, rows, explain, deployment)
+        result = predict(db, space_id, exp, rows, explain, deployment, threshold)
     except (ValueError, OverflowError) as exc:
         db.add(Prediction(workspace_id=space_id, experiment_id=exp.id, deployment_id=deployment,
                           latency_ms=0, status="error"))
         db.commit()
         raise HTTPException(422, str(exc)[:350]) from exc
+    db.commit()
+    stale = select(Prediction.id).where(Prediction.workspace_id == space_id).order_by(
+        Prediction.created_at.desc(), Prediction.id.desc()).offset(2000)
+    db.execute(delete(Prediction).where(Prediction.id.in_(stale)).execution_options(synchronize_session=False))
     db.commit()
     return result
 
@@ -168,13 +202,36 @@ def deployments(space: Workspace = Depends(workspace), db: Session = Depends(get
                         .join(Model, ModelVersion.model_id == Model.id)
                         .where(Deployment.workspace_id == space.id, Model.deleted.is_(False))
                         .order_by(Deployment.created_at.desc()))
-    return [{"id": row.id, "name": model.name, "version": version.version, "active": row.active,
+    return [{"id": row.id, "name": model.name, "version": version.version, "active": row.active, "threshold": row.threshold,
              "experiment_id": version.experiment_id} for row, model, version in result]
 
 
+def validate_threshold(db, version, threshold):
+    exp = db.get(Experiment, version.experiment_id)
+    if threshold is not None and (exp.task != "classification" or len(exp.result.get("classes", [])) != 2):
+        raise HTTPException(422, "A serving threshold requires a binary probability classifier.")
+
+
+def approved_promotion(db, space, version_id, threshold=None):
+    if not space.require_approval:
+        return
+    row = db.scalar(select(PromotionReview).where(
+        PromotionReview.workspace_id == space.id, PromotionReview.version_id == version_id,
+        PromotionReview.decision.in_(["approved", "deployed"]),
+        PromotionReview.threshold.is_(None) if threshold is None else PromotionReview.threshold == threshold,
+    ).order_by(PromotionReview.created_at.desc()).with_for_update())
+    if row is None:
+        raise HTTPException(409, "Request independent approval for this model version and serving threshold first.")
+    row.decision = "deployed"
+
+
 @router.put("/deployments/{version_id}")
-def activate(version_id: str, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def activate(version_id: str, body: DeploymentOptions | None = None,
+             space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     version, model = get_model_version(db, version_id, space.id)
+    threshold = body.threshold if body else None
+    validate_threshold(db, version, threshold)
+    approved_promotion(db, space, version.id, threshold)
     if not db.get(Experiment, version.experiment_id).result["supports_prediction"]:
         raise HTTPException(422, "This estimator does not support inference.")
     record = db.scalar(select(Deployment).where(Deployment.model_version_id == version.id))
@@ -182,6 +239,7 @@ def activate(version_id: str, space: Workspace = Depends(workspace), db: Session
         record = Deployment(workspace_id=space.id, model_version_id=version.id)
         db.add(record)
     record.active = True
+    record.threshold = threshold
     activity(db, space.id, "deployment.activated", model.name)
     db.commit()
     return {"id": record.id, "active": True}
@@ -204,14 +262,15 @@ def keys(space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
 
 
 @router.post("/keys", status_code=201)
-def create_key(body: ApiKeyInput, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def create_key(body: ApiKeyInput, space: Workspace = Depends(workspace),
+               token: SessionToken = Depends(session_token), db: Session = Depends(get_db)):
     from secrets import token_urlsafe
 
     rate_limit(("api-keys", space.id), 10)
     if db.scalar(select(func.count()).select_from(ApiKey).where(ApiKey.workspace_id == space.id)) >= 10:
         raise HTTPException(409, "Revoke an existing key before creating another.")
     secret = f"mf_{token_urlsafe(32)}"
-    key = ApiKey(workspace_id=space.id, name=body.name, digest=digest(secret),
+    key = ApiKey(workspace_id=space.id, actor_id=token.actor_id, name=body.name, digest=digest(secret),
                  expires_at=utcnow() + timedelta(days=body.expires_days))
     db.add(key)
     activity(db, space.id, "key.created", body.name)
@@ -258,21 +317,21 @@ def describe(identifier: str, view: str, x_api_key: str | None = Header(None), d
         return {"status": "active", "artifact_available": bool(exp.artifact)}
     if view == "info":
         return {"id": record.id, "name": db.get(Model, version.model_id).name, "version": version.version,
-                "task": exp.task, "algorithm": exp.algorithm}
+                "task": exp.task, "algorithm": exp.algorithm, "threshold": record.threshold}
     raise HTTPException(404, "Unknown endpoint.")
 
 
 @router.post("/inference/{identifier}/predict")
 def deployed_single(identifier: str, body: Features, x_api_key: str | None = Header(None), db: Session = Depends(get_db)):
     record, _, exp = deployed(identifier, x_api_key, db)
-    return infer(db, record.workspace_id, exp, [body.features], body.explain, record.id)
+    return infer(db, record.workspace_id, exp, [body.features], body.explain, record.id, record.threshold)
 
 
 @router.post("/inference/{identifier}/batch")
 def deployed_batch(identifier: str, body: BatchFeatures,
                    x_api_key: str | None = Header(None), db: Session = Depends(get_db)):
     record, _, exp = deployed(identifier, x_api_key, db)
-    return infer(db, record.workspace_id, exp, body.rows, deployment=record.id)
+    return infer(db, record.workspace_id, exp, body.rows, deployment=record.id, threshold=record.threshold)
 
 
 @router.put("/monitoring/predictions/{prediction_id}/label")
@@ -331,7 +390,7 @@ def monitor(exp_id: str, threshold: float = 0.2, space: Workspace = Depends(work
         score = {"accuracy": sum(str(row.result["prediction"]) == row.ground_truth for row in labelled) / len(labelled)}
     elif labelled and exp.task == "regression":
         score = {"mae": sum(abs(row.result["prediction"] - float(row.ground_truth)) for row in labelled) / len(labelled)}
-    return {"predictions": total - errors, "error_rate": errors / total if total else 0,
+    return {"requests": total, "predictions": total - errors, "error_rate": errors / total if total else 0,
             "latency_ms": sum(row.latency_ms for row in events) / len(events) if events else 0, "sample": len(events),
             "labelled": len(labelled), "performance": score, "drift": drift,
             "distribution": dict(Counter(str(row.result["prediction"]) for row in events).most_common(20)),
@@ -370,7 +429,9 @@ def record_monitoring(exp_id: str, threshold: float = 0.2, space: Workspace = De
 
 
 @router.get("/experiments/{exp_id}/report/{format}")
-def report(exp_id: str, format: str, space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
+def report(exp_id: str, format: str, include_shap: bool = False,
+           space: Workspace = Depends(workspace), db: Session = Depends(get_db)):
     from .reports import export_report
 
-    return export_report(db, get_experiment(db, exp_id, space.id), format)
+    rate_limit(("report-export", space.id), 15)
+    return export_report(db, get_experiment(db, exp_id, space.id), format, include_shap=include_shap)

@@ -66,7 +66,7 @@ function ProbabilityCurves({ detail }: { detail: Experiment['detail'] }) {
         ['Negative', ...adjusted.confusion[0]], ['Positive', ...adjusted.confusion[1]],
       ]}/>
       <p className="muted">Explores saved held-out outputs. Choose operational thresholds on separate validation data.
-        Probability calibration has not been established. Serving retains the fitted estimator's decision rule.</p>
+        Activation uses the independently approved threshold when workspace policy requires review. Check calibration and sample size before making decisions.</p>
     </div>}
     {chosen && <div className="form-bar mb-4">
       <Field label="Class for probability curves"><select value={chosen.label} onChange={(event) => setLabel(event.target.value)}>
@@ -154,16 +154,23 @@ function Evaluation({ exp }: { exp: Experiment }) {
   return <div className="stack">
     <Panel title={exp.name} description={exp.basis} action={<Badge tone="violet">{asLabel(exp.task)}</Badge>}>
       <Scores metrics={exp.metrics}/>
+      {detail.confidence_interval?.metric && <p className="muted">95% bootstrap interval for {asLabel(detail.confidence_interval.metric)}:
+        {' '}{humanNumber(detail.confidence_interval.low)}–{humanNumber(detail.confidence_interval.high)}. Sampling uncertainty on this held-out split.</p>}
+      {exp.calibration && <p className="muted">Probability calibration: {asLabel(exp.calibration)} · {exp.calibration_rows || 0} reserved calibration rows.</p>}
       <p className="muted">{Object.entries(exp.splits).map(([key, value]) => `${asLabel(key)}: ${value}`).join(' · ')} · {humanNumber(exp.duration)} seconds</p>
     </Panel>
     {Boolean(exp.leaderboard?.length) && <Panel title="Candidate model comparison" description={`Selection metric · ${asLabel(exp.primary_metric || '')}`}>
       <DataTable columns={['Algorithm', 'Train', 'Cross-validation', 'Validation', 'Before tuning', 'Seconds', 'Train–validation gap', 'Transformed features', 'Status']}
-        rows={exp.leaderboard!.map((item) => [asLabel(item.algorithm), humanNumber(item.train), humanNumber(item.cv),
+        rows={exp.leaderboard!.map((item) => [asLabel(item.algorithm) + (item.selector ? ' · ' + asLabel(item.selector) : ''), humanNumber(item.train), humanNumber(item.cv),
           humanNumber(item.validation), humanNumber(item.baseline), humanNumber(item.duration), humanNumber(item.generalization_gap),
-          humanNumber(item.transformed_features), item.error || (item.algorithm === exp.algorithm ? 'Selected' : 'Evaluated')])}/>
+          humanNumber(item.transformed_features), item.error || ((item.candidate_id ? item.candidate_id === exp.selected_candidate : item.algorithm === exp.algorithm) ? 'Selected' : 'Evaluated')])}/>
       <p className="muted">A positive gap can indicate overfitting. Feature count describes transformed input size. Interpret both alongside the metric and model family.</p>
       {exp.leaderboard!.some((row) => row.cv_scores) && <DataTable columns={['Algorithm', 'Fold scores']} rows={
         exp.leaderboard!.filter((row) => row.cv_scores).map((row) => [asLabel(row.algorithm), row.cv_scores!.map(humanNumber).join(' · ')])}/>}
+    </Panel>}
+    {Boolean(detail.calibration_curve?.length) && <Panel title="Probability calibration" description="Held-out observed frequencies in probability bins. Small bins have substantial sampling uncertainty.">
+      <DataTable columns={['Mean predicted probability', 'Observed positive rate', 'Rows']} rows={detail.calibration_curve!.map((row) =>
+        [humanNumber(row.predicted), humanNumber(row.observed), row.count])}/>
     </Panel>}
     {Boolean(exp.learning_curve?.length && exp.learning_curve.length > 1) && <Panel title="Learning curve"
       description={`Training and fixed validation scores · ${asLabel(exp.primary_metric || '')}`}>
@@ -216,6 +223,7 @@ export function ExperimentPage({ kind }: { kind: Kind }) {
   const [compare, setCompare] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  const [reportShap, setReportShap] = useState(false)
   const toast = useToast()
   const query = useQueryClient()
   const id = params.get('run') || all.data?.[0]?.id || ''
@@ -283,9 +291,11 @@ export function ExperimentPage({ kind }: { kind: Kind }) {
       {exp.supports_prediction && <Button className="mt-3" asChild><Link to={`/workspace/predict?run=${exp.id}`}>Explain a prediction</Link></Button>}
     </Panel><ShapPanel exp={exp} key={exp.id}/></>}
     {exp && kind === 'reports' && <Panel title={exp.name} description={`${exp.basis} · ${asLabel(exp.task)}`} className="stack">
+      <label className="check"><input type="checkbox" checked={reportShap} onChange={(event) => setReportShap(event.target.checked)}/>
+        Include bounded SHAP analysis · requires the Full profile</label>
       <Scores metrics={exp.metrics}/><div className="actions">{['pdf', 'html', 'csv', 'json'].map((format) => <Button key={format}
         variant={format === 'pdf' ? 'primary' : 'secondary'} disabled={pending} onClick={() => action(() =>
-          download(`/experiments/${id}/report/${format}`, token, `modelforge-experiment.${format}`))}><Download size={15}/> {format.toUpperCase()}</Button>)}</div>
+          download(`/experiments/${id}/report/${format}?include_shap=${reportShap}`, token, `modelforge-experiment.${format}`))}><Download size={15}/> {format.toUpperCase()}</Button>)}</div>
     </Panel>}
     </div>}
   </>

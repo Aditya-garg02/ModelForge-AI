@@ -3,9 +3,12 @@ from time import monotonic
 
 import numpy as np
 from sklearn import config_context
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.frozen import FrozenEstimator
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import get_scorer
 from sklearn.model_selection import GridSearchCV, RandomizedSearchCV, StratifiedKFold, cross_val_score, train_test_split
+from sklearn.pipeline import Pipeline
 from threadpoolctl import threadpool_limits
 
 from .data import clean, numeric_columns
@@ -158,6 +161,10 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
     required_schema = {name: kind for name, kind in schema.items()
                        if name not in config.drop_columns or any(name in pair for pair in config.interaction_pairs)}
     codes = candidates(config)
+    if config.ensemble and supervised_task and "voting" not in codes:
+        codes.append("voting")
+    if config.calibration != "none" and config.task != "classification":
+        raise ValueError("Probability calibration requires classification.")
 
     with threadpool_limits(limits=1), config_context(working_memory=48):
         if not supervised_task:
@@ -186,7 +193,13 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         train_val_x, test_x, train_val_y, test_y = train_test_split(
             features, labels, test_size=config.test_size, random_state=config.seed, stratify=labels if stratify else None
         )
-        relative_val = config.validation_size / (1 - config.test_size)
+        calibration_x = calibration_y = None
+        calibration_fraction = 0
+        if config.calibration == "sigmoid":
+            calibration_fraction = (1 - config.test_size) * 0.2
+            train_val_x, calibration_x, train_val_y, calibration_y = train_test_split(
+                train_val_x, train_val_y, test_size=0.2, random_state=config.seed, stratify=train_val_y)
+        relative_val = config.validation_size / (1 - config.test_size - calibration_fraction)
         fit_x, val_x, fit_y, val_y = train_test_split(
             train_val_x, train_val_y, test_size=relative_val, random_state=config.seed,
             stratify=train_val_y if stratify else None
@@ -212,9 +225,15 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
         leaderboard = []
         options = {}
         optimization = []
-        for index, code in enumerate(codes):
+        selectors = list(dict.fromkeys(config.compare_selectors)) or [config.selector]
+        variants = [(code, selector) for code in codes for selector in selectors]
+        if len(variants) > 12:
+            raise ValueError("Compare at most twelve estimator and feature-selector combinations.")
+        for index, (code, selector) in enumerate(variants):
+            config = config.model_copy(update={"selector": selector})
+            candidate_id = code + ":" + selector
             candidate_started = monotonic()
-            report(15 + int(58 * index / len(codes)), f"Evaluating {ALGORITHMS[config.task][code][0]}.")
+            report(15 + int(58 * index / len(variants)), f"Evaluating {ALGORITHMS[config.task][code][0]} · {selector}.")
             try:
                 if code == "polynomial":
                     remaining = set(features.columns) - set(config.drop_columns)
@@ -242,29 +261,31 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
                 pipeline.fit(fit_x, fit_y)
                 validation, _ = supervised(config.task, pipeline, val_x, val_y, include_curves=False)
                 training, _ = supervised(config.task, pipeline, fit_x, fit_y, include_curves=False)
-                options[code] = (metric_value(validation, primary), params, pipeline)
+                options[candidate_id] = (metric_value(validation, primary), params, pipeline, config)
                 direction = -1 if primary in LOWER_IS_BETTER else 1
                 leaderboard.append({
-                    "algorithm": code, "validation": options[code][0] * direction,
+                    "algorithm": code, "selector": selector, "candidate_id": candidate_id,
+                    "validation": options[candidate_id][0] * direction,
                     "cv": scores.mean() * direction, "cv_std": scores.std(),
                     "train": metric_value(training, primary) * direction,
                     "baseline": None if baseline_score is None else baseline_score * direction,
                     "duration": monotonic() - candidate_started,
                     "cv_scores": (scores * direction).tolist(),
-                    "generalization_gap": metric_value(training, primary) - options[code][0],
+                    "generalization_gap": metric_value(training, primary) - options[candidate_id][0],
                     "transformed_features": int(
                         pipeline[:(-2 if config.smote else -1)].transform(fit_x.iloc[:1]).shape[1]
                     ),
                 })
             except ValueError as exc:
-                if len(codes) == 1:
+                if len(variants) == 1:
                     raise
-                leaderboard.append({"algorithm": code, "error": str(exc)})
+                leaderboard.append({"algorithm": code, "selector": selector, "error": str(exc)})
         if not options:
             raise ValueError("All candidates failed. " + "; ".join(item["error"] for item in leaderboard))
         report(78, "Selecting the highest validation performer.")
-        code = max(options, key=lambda candidate: options[candidate][0])
-        _, params, baseline_model = options[code]
+        selected = max(options, key=lambda candidate: options[candidate][0])
+        code = selected.split(":", 1)[0]
+        _, params, baseline_model, config = options[selected]
         learning = sample_learning_curve(baseline_model, fit_x, fit_y, val_x, val_y, scorer, config.seed) if (
             len(fit_x) <= 1400 and fit_x.shape[1] <= 30
         ) else []
@@ -278,15 +299,22 @@ def train(frame, config, progress: Callable[[int, str], None] = lambda *_: None,
             importance = [{"feature": features.columns[i], "importance": shuffled.importances_mean[i]} for i in ranks]
         pipeline = pipeline_for(train_val_x, config, build(config, code, params))
         pipeline.fit(train_val_x, train_val_y)
+        if calibration_x is not None:
+            calibrated = CalibratedClassifierCV(FrozenEstimator(pipeline), method="sigmoid")
+            calibrated.fit(calibration_x, calibration_y)
+            pipeline = Pipeline([("calibrated", calibrated)])
         report(90, "Evaluating the selected model once on the held-out test data.")
         evaluation, detail = supervised(config.task, pipeline, test_x, test_y)
         result = {
             "algorithm": code, "metrics": evaluation, "detail": detail, "leaderboard": leaderboard,
             "optimization": optimization, "schema": required_schema, "all_schema": schema, "supports_prediction": True,
             "basis": "Held-out test", "primary_metric": primary, "parameters": checked_params(config.task, code, params),
-            "splits": {"train": len(fit_x), "validation": len(val_x), "test": len(test_x)}, "raw_rows": raw_rows,
+            "splits": {"train": len(fit_x), "validation": len(val_x), "test": len(test_x),
+                       **({"calibration": len(calibration_x)} if calibration_x is not None else {})}, "raw_rows": raw_rows,
             "permutation": importance, "classes": list(getattr(pipeline, "classes_", [])),
-            "learning_curve": learning,
+            "learning_curve": learning, "selector": config.selector, "selected_candidate": selected,
+            "calibration": config.calibration,
+            "calibration_rows": len(calibration_x) if calibration_x is not None else 0,
         }
         report(97, "Serializing the fitted preprocessing and model pipeline.")
         return pipeline, clean(result)

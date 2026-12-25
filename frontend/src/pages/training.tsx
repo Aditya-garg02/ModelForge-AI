@@ -206,6 +206,20 @@ export function TrainingPage({ kind }: { kind: Kind }) {
             Apply SMOTE in training folds (numeric features only)
           </label>}
         </details>
+        {supervised && !isPreview && <details><summary>Calibration and candidate comparisons</summary>
+          <div className="form-grid mt-3">
+            {task === 'classification' && select('calibration', 'Probability calibration', 'none',
+              [['none', 'Off'], ['sigmoid', 'Sigmoid · separate calibration partition']])}
+            <Field label="Compare feature selectors · up to three"><select multiple size={4}
+              value={(values.compare_selectors as string[]) || []} onChange={(event) =>
+                field('compare_selectors', Array.from(event.target.selectedOptions, (option) => option.value))}>
+              <option value="none">No selector</option><option value="kbest">SelectKBest</option>
+              <option value="mutual_information">Mutual information</option><option value="pca">PCA</option>
+            </select></Field>
+          </div><label className="check mt-3"><input type="checkbox" checked={Boolean(values.ensemble)}
+            onChange={(event) => field('ensemble', event.target.checked)}/>Include a bounded voting ensemble</label>
+          <p className="muted">Calibration reserves additional rows before model selection. Comparisons share the same splits and are limited to twelve candidates.</p>
+        </details>}
         {!isPreview && <details><summary>Reproducibility and data splits</summary>
           <div className="form-grid mt-3">{number('seed', 'Random seed', 42, 0, 2147483647)}
             {supervised && <>{number('folds', 'Cross-validation folds', 3, 2, 5)}{number('test_size', 'Test fraction', .2, .1, .4, .01)}
