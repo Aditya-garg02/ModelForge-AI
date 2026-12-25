@@ -2,7 +2,9 @@
 
 **From Raw Data to Production Intelligence.**
 
-[Public source on GitHub](https://github.com/Aditya-garg02/ModelForge-AI) · MIT licensed. Free hosted deployment is in progress. No live application URL has passed acceptance yet. See [deployment status](PROJECT_STATUS.md).
+[Open the live app](https://modelforge-ai-eight.vercel.app) · [Public source](https://github.com/Aditya-garg02/ModelForge-AI) · MIT licensed.
+
+The Portfolio demo runs on Vercel Hobby, Render Free and Neon Free. Hosted classification, inference, tenant isolation and restart persistence passed on December 25, 2026. Free services can take longer to wake after inactivity. See [verification and limitations](PROJECT_STATUS.md).
 
 ![React](https://img.shields.io/badge/React-19-20232a?logo=react)
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python%203.12-009688?logo=fastapi)
@@ -190,7 +192,7 @@ The browser tests start their own backend and SQLite database. Set `MF_CHROME_PA
 
 ### Known limits
 
-- The public source is published with MIT. Free deployment is waiting for approval to store the database credential in Render and for Vercel's GitHub application access. [Cloud setup and acceptance checklist](DEPLOYMENT_GUIDE.md)
+- The free Portfolio deployment passed bounded hosted acceptance. Sleeping services, provider quotas, documented dependency advisories and remaining operational work limit it to a portfolio demo. [Cloud setup and acceptance checklist](DEPLOYMENT_GUIDE.md)
 - The portfolio tier is for short, CPU-only experiments. The Full profile adds process-level worker ceilings, while shared edge rate limiting and operational monitoring remain rollout work.
 - Multiclass curves and threshold diagnostics appear on newly evaluated runs. Reproduce older runs to populate them. SMOTE supports numeric classification. SHAP supports bounded numeric and categorical input schemas in the Full profile.
 - Signed-in model and dataset deletion preserves experiment history. Full workspace erasure removes owned records. Automatic retention runs on an active service. Operators can review policy counts with the dry-run command. [Security review](SECURITY_REVIEW.md)

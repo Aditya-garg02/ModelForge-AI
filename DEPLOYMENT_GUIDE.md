@@ -2,13 +2,15 @@
 
 The Portfolio profile runs a static Vite frontend, a single CPU-only FastAPI service, and PostgreSQL. The image trains the reference models during its build and copies the reference records into a new database at startup. User datasets, metrics, and model artifacts reside in the database. The Full MLOps profile adds Redis-backed Celery and a private MLflow tracking server.
 
-## Deployment progress · December 25, 2026
+## Verified Portfolio deployment · December 25, 2026
 
-The source is public with MIT at [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI). The modelforge-ai PostgreSQL 17 project exists in Singapore in the connected Neon Free organization, with 0.25 CU minimum and maximum and default idle suspension. Render's My Workspace is selected by the owner. Its Free service creation was blocked by automatic approval review because the request transfers the Neon database credential to Render. Obtain explicit approval to store that credential as MF_DATABASE_URL before retrying. The database URL must remain outside Git, logs and frontend settings.
+The [live app](https://modelforge-ai-eight.vercel.app) runs on Vercel Hobby under aditya-garg02. It imports the existing GitHub main branch with frontend as its root. VITE_API_URL is https://modelforge-api-ljqd.onrender.com/api. The [backend health endpoint](https://modelforge-api-ljqd.onrender.com/api/health) confirms operational, connected and demo. The backend is a Render Free Docker service in the owner's My Workspace in Singapore. The modelforge-ai PostgreSQL 17 project uses the connected Neon Free organization in Singapore, fixed at 0.25 CU with default idle suspension.
 
-Vercel's connected aditya-garg02 team uses Hobby. Project creation returned 403 with the message that the connection lacks project-creation permission. No signed-in CLI fallback was available. The signed-in web import page requires the Vercel GitHub application to be installed for the source account. Grant only the intended repository access, then import the existing repository with frontend as its root. Do not create a duplicate source repository from the template-cloning form. No public frontend or API URL has passed hosted acceptance.
+The owner explicitly approved transferring the Neon connection string and password into Render's protected MF_DATABASE_URL setting. MF_REQUIRE_POSTGRES_TLS is true. MF_CORS_ORIGINS is exactly https://modelforge-ai-eight.vercel.app. The Docker command is sh /app/start-backend.sh. The initial quoted shell wrapper failed under Render's command parsing and was removed. The database credential remains outside Git, logs and frontend settings.
 
-The existing Render Blueprint remains available. Direct Docker service creation through the connected tool supports the same backend configuration. During backend-only bootstrap, its own actual RENDER_EXTERNAL_URL can be used as the exact CORS origin in the startup command. Replace that with the assigned frontend origin before browser acceptance. Keep the direct Neon connection for the startup Alembic migration and single API instance. Free-plan creation must omit custom suspension settings, which the Neon account rejects. [Neon plan limits](https://neon.com/docs/introduction/plans) · [Render deploy behavior](https://render.com/docs/deploys)
+The connected Render tool created the service directly using the settings in render.yaml. Auto-deploy is off. Future backend releases need an explicit deployment from Render's Manual Deploy menu or the connected deploy tool. Vercel project creation through its connected tool returned 403, so the signed-in dashboard completed the GitHub import after the owner installed the application and verified the account. Source application commit e6c06ec passed hosted GitHub application and Compose checks. Read-only Vercel tool visibility remained incomplete, while its dashboard showed production deployment success.
+
+Hosted acceptance verified classification upload-to-inference, API-key serving, cross-workspace rejection, public browser prediction and byte-identical dataset/model persistence through a new Render deployment. This is bounded portfolio evidence. Security advisories, broader proxy/capacity checks and provider backup automation remain production gates. Keep the direct Neon connection for startup Alembic migration and this single API instance. Neon Free creation must omit custom suspension settings. [Neon plan limits](https://neon.com/docs/introduction/plans) · [Render deploy behavior](https://render.com/docs/deploys)
 
 ## Provider limits checked December 3, 2026
 
@@ -32,7 +34,7 @@ The existing Render Blueprint remains available. Direct Docker service creation 
 5. **Connect the frontend.** Add `VITE_API_URL` in Vercel’s **Settings → Environment Variables**, for the **Production** environment. Use the HTTPS Render hostname followed by `/api`. Redeploy so the variable is included in the build. Keep preview URLs out of the production CORS allowlist unless you intend to authorize them.
 6. **Verify before sharing.** Use the checklist below. Add the observed frontend URL to the README only after the checks pass.
 
-The account owner completes any interactive provider sign-in or Git OAuth confirmation. Connected tools can configure approved services after account access is available. Keep secrets in provider settings. The repository is public, and the application's live URL remains pending hosted acceptance.
+The account owner completes interactive provider sign-in or Git OAuth confirmation. Keep secrets in provider settings. Publication and the bounded hosted acceptance above are complete. The checklist below supports future releases and distinguishes additional operational verification.
 
 ## Portfolio acceptance checklist
 
@@ -45,7 +47,7 @@ The account owner completes any interactive provider sign-in or Git OAuth confir
 
 ## Cost and publication decisions
 
-The owner confirmed public publication of Aditya-garg02/ModelForge-AI with MIT and authorized free deployment. Source publication is complete. Current deployment access blockers are recorded above.
+The owner confirmed public publication of Aditya-garg02/ModelForge-AI with MIT, authorized free deployment and approved the Render credential transfer. Source publication and bounded Portfolio deployment acceptance are complete. Production limitations are recorded above.
 
 The refreshed official Render compute reference lists a Free web service with 0.1 CPU and 512 MB. Free web services sleep when inactive. Workers and dedicated scheduled compute require a paid plan. Full MLOps also requires continuously available broker, worker and private tracking resources. These are excluded from the free portfolio proposal. [Render compute plans](https://render.com/docs/compute-plans) · [Free limitations](https://render.com/docs/free)
 
