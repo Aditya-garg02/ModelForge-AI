@@ -31,6 +31,36 @@ ModelForge AI is an end-to-end ML workspace for a B.Tech AI/ML project and portf
 
 See the [requirements audit](REQUIREMENTS_AUDIT.md), [test report](TEST_REPORT.md), and [project status](PROJECT_STATUS.md) for verification and limitations. The [ML guide](docs/ML_GUIDE.md), [security review](SECURITY_REVIEW.md), and [deployment guide](DEPLOYMENT_GUIDE.md) cover design and operations.
 
+## Engineering additions
+
+Dataset Studio provides a downloadable descriptive quality report, possible leakage warnings and comparison between versions. Training suggests a task for user confirmation and provides a preprocessing template. AutoML records candidate time, fold scores, train–validation gaps and transformed feature counts. Evaluation includes a binary threshold explorer for saved held-out outputs. Optional SHAP groups categorical inputs through the fitted pipeline.
+
+Classification includes Logistic Regression, KNN, Decision Tree, Random Forest, Extra Trees, SVM, Gaussian Naive Bayes, AdaBoost, Gradient Boosting and Histogram Gradient Boosting. Regression includes Linear and Polynomial Regression, Ridge, Lasso, Elastic Net, Decision Tree, Random Forest, Extra Trees, SVR, KNN and Gradient Boosting. Optional XGBoost and LightGBM are dependency-gated in the Full profile. Unsupervised methods include K-means, DBSCAN, agglomerative clustering, Gaussian mixtures, Isolation Forest, LOF, One-Class SVM, PCA and t-SNE. The running API catalog determines availability.
+
+Shared database counters enforce weighted request quotas across API instances. New inference keys expire after 30 days by default. Settings supports permanent account deletion or guest reset with confirmation and active-job checks. Scheduled retention removes bounded batches of expired guests and telemetry. Individual dataset and model deletion preserves experiment history.
+
+[Architecture](ARCHITECTURE.md) · [API documentation](API_DOCUMENTATION.md) ·
+[Contribution guide](CONTRIBUTING.md) · [Security policy](SECURITY.md) · [Changelog](CHANGELOG.md) ·
+[Final completion audit](FINAL_COMPLETION_AUDIT.md)
+
+[Feature Engineering screenshot](docs/screenshots/feature-engineering.png) ·
+[Model Training screenshot](docs/screenshots/model-training.png) ·
+[Deployment Center screenshot](docs/screenshots/deployment-center.png) ·
+[Monitoring screenshot](docs/screenshots/monitoring.png)
+
+## Local setup on Linux
+
+Use Python 3.12 and Node 24. From the repository root run these commands, then open a second terminal in frontend and run npm ci followed by npm run dev.
+
+```bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r backend/requirements-dev.lock
+cp .env.example .env
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+.venv/bin/python -m alembic upgrade head
+.venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
 ## Local setup on Windows
 
 Use Python 3.12 and Node.js 22.12+ or Node 24. Open two PowerShell terminals in the repository root. In the first terminal, create the virtual environment, install the lockfile, migrate the database, and start the backend.
@@ -160,9 +190,9 @@ The browser tests start their own backend and SQLite database. Set `MF_CHROME_PA
 
 - The documented public demo deploy is pending publication approval and provider account setup. [Cloud setup and acceptance checklist](DEPLOYMENT_GUIDE.md)
 - The portfolio tier is for short, CPU-only experiments. The Full profile adds process-level worker ceilings, while shared edge rate limiting and operational monitoring remain rollout work.
-- Multiclass curves appear on newly evaluated runs. Reproduce a previously saved multiclass experiment to generate its curves. Numeric-only SMOTE and the bounded numeric SHAP view cover supported input schemas.
-- Signed-in model and dataset deletion preserves their experiment history. Operators can review expired guest and telemetry counts with the dry-run retention command. [Security review](SECURITY_REVIEW.md)
-- Future extensions include scheduled drift notifications, categorical SHAP, optional UMAP and DVC, and a dedicated approval flow for model promotion. [Priorities and remaining work](PROJECT_STATUS.md)
+- Multiclass curves and threshold diagnostics appear on newly evaluated runs. Reproduce older runs to populate them. SMOTE supports numeric classification. SHAP supports bounded numeric and categorical input schemas in the Full profile.
+- Signed-in model and dataset deletion preserves experiment history. Full workspace erasure removes owned records. Automatic retention runs on an active service. Operators can review policy counts with the dry-run command. [Security review](SECURITY_REVIEW.md)
+- Future extensions include scheduled drift notifications, optional UMAP and DVC, external object storage and an independent approval flow for model promotion. [Priorities and remaining work](PROJECT_STATUS.md)
 
 ## Dataset attribution and license
 

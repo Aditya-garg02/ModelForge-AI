@@ -34,7 +34,7 @@ for (const device of [{ mode: 'desktop', width: 1440, height: 1000 }, { mode: 'm
         const dataset = page.getByRole('combobox', { name: 'Dataset', exact: true })
         await dataset.selectOption({ label: 'Iris · v1 · sample' })
         if (title === 'Preprocessing Studio' || title === 'Feature Engineering') {
-          if (title === 'Feature Engineering') await page.getByLabel('Feature selector', { exact: true }).selectOption('kbest')
+          if (title === 'Feature Engineering') await page.getByRole('combobox', { name: 'Feature selector', exact: true }).selectOption('kbest')
           await page.getByRole('button', { name: 'Preview preprocessing' }).click()
           await expect(page.getByText('Output shape')).toBeVisible()
         } else {

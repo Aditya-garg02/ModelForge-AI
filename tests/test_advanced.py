@@ -113,6 +113,17 @@ def test_owned_quality_key_expiry_and_account_erasure():
                 break
             sleep(.05)
         assert status["status"] == "completed"
+        second = client.post("/api/datasets/" + uploaded["id"] + "/versions", headers=headers,
+                             files={"file": ("iris.csv", sample("iris")[-1].replace(b"target", b"next_target"),
+                                              "text/csv")})
+        assert second.status_code == 201
+        assert client.patch("/api/datasets/" + uploaded["id"], headers=headers,
+                            json={"target": "next_target"}).status_code == 200
+        old_quality = client.get(f"/api/datasets/versions/{version}/quality", headers=headers)
+        assert old_quality.status_code == 200 and old_quality.json()["target"] is None
+        change = client.get("/api/datasets/versions/" + second.json()["version_id"] + "/compare/" + version,
+                            headers=headers).json()
+        assert change["added_columns"] == ["next_target"] and change["removed_columns"] == ["target"]
         with SessionLocal.begin() as db:
             db.get(Job, job["id"]).status = "running"
         erase = {"confirmation": account["name"], "password": password}

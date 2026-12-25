@@ -1,5 +1,24 @@
 # ModelForge AI security review
 
+## Follow-up findings and controls
+
+This section supersedes prior clean-scan and process-local-limit statements below.
+
+- Shared weighted quotas use atomic PostgreSQL or SQLite upserts and hashed keys. The contention test reserves from separate connections. Fixed windows permit a boundary burst. Trust only a provider-verified proxy chain before treating forwarded addresses as client identity.
+- New API keys have explicit expiration. Existing keys with no expiration retain compatibility and should be revoked and replaced. Password-confirmed account erasure removes owned records transactionally and refuses active jobs. Guests have a workspace reset.
+- A maintenance thread executes bounded retention while the API is active. PostgreSQL advisory locking serializes maintenance batches across instances. It preserves active guests and jobs and the public reference workspace. A sleeping free service cannot guarantee a wall-clock schedule.
+- Database admission locking now also covers upload storage reservations and model artifact storage. The Portfolio profile is a single API instance. Multiple API instances use the Full broker topology.
+- Gitleaks 8.30.1 and Trivy 0.77.0 were downloaded from official releases and verified against published SHA-256 checksums. History, staged content and image scan outcomes are recorded in TEST_REPORT.md.
+- **Unresolved dependency advisory · Pillow 13.0.0.** pip-audit reports CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 with no fixed release. It concerns ImageMath integer arithmetic on crafted image data. The API accepts tabular uploads and has no ImageMath or image upload route. Keep image operations out of user input paths and update the pinned dependency when a fixed release is available.
+- **Unresolved Full-profile advisory · LightGBM 4.6.0.** Trivy reports CVE-2026-92786 for crafted external model parsing, with no fixed version. The platform constructs its own estimators and rejects serialized model uploads. Do not add external LightGBM model loading. Update after an upstream fix.
+- Initial container scans found fixable high and critical OS package advisories. Dockerfiles now install available OS updates during the build. Final per-image findings and their release impact remain explicit in the test report. CI scanners retain their failure thresholds.
+
+The final six-image checks show no high/critical findings in the frontend, PostgreSQL or Redis. PostgreSQL uses the distro-maintained su-exec entrypoint helper. The MLflow image updates both top-level and vendored packaging dependencies through setuptools 84.2.1. Its remaining 53 Debian high findings have no fixed version reported for the selected distribution. The Full API and worker each retain those 53 Debian findings and the optional LightGBM finding. These counts describe package/advisory entries per image and overlap across images.
+
+Logout clears authentication and workspace query caches. The browser regression test confirms a reset workspace can open a new session with a different token and use the data library.
+
+The public repository and hosted application remain subject to the publication and provider checks described in the deployment guide. The current controls support bounded demonstrations. They do not establish production security assurance.
+
 Reviewed December 3, 2026. Scope covers the repository and isolated local test services with synthetic or bundled data. The controls below were evaluated through code review, lockfile scans, and authorized local tests. Full production still needs the operational gates listed at the end.
 
 ## Findings and fixes

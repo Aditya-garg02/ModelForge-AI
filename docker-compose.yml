@@ -29,7 +29,9 @@ x-app: &app
 
 services:
   db:
-    image: postgres:17-alpine
+    build:
+      context: .
+      dockerfile: infrastructure/postgres.Dockerfile
     environment:
       POSTGRES_USER: modelforge
       POSTGRES_DB: modelforge
@@ -63,7 +65,9 @@ services:
       retries: 8
   redis:
     profiles: [full]
-    image: redis:7.4-alpine
+    build:
+      context: .
+      dockerfile: infrastructure/redis.Dockerfile
     command: [redis-server, --appendonly, 'yes']
     volumes:
       - redis:/data
@@ -93,7 +97,9 @@ services:
       retries: 6
   mlflow:
     profiles: [full]
-    image: ghcr.io/mlflow/mlflow:v3.18.0
+    build:
+      context: .
+      dockerfile: infrastructure/mlflow.Dockerfile
     command: [mlflow, server, --host, 0.0.0.0, --port, '5000', --workers, '1', --allowed-hosts, '${MF_MLFLOW_ALLOWED_HOSTS:-mlflow:5000,localhost:5000,127.0.0.1:5000}', --backend-store-uri, 'sqlite:////tracking/mlflow.db', --artifacts-destination, '/tracking/artifacts']
     ports: ['127.0.0.1:5000:5000']
     volumes:

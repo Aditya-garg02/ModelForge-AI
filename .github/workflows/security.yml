@@ -38,13 +38,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [portfolio, full, frontend]
+        target: [portfolio, full, frontend, postgres, redis, mlflow]
     steps:
       - uses: actions/checkout@v5
-      - if: matrix.target != 'frontend'
+      - if: matrix.target == 'portfolio' || matrix.target == 'full'
         run: docker build --target "${{ matrix.target }}" -f backend/Dockerfile -t modelforge-scan .
       - if: matrix.target == 'frontend'
         run: docker build -t modelforge-scan frontend
+      - if: matrix.target == 'postgres' || matrix.target == 'redis' || matrix.target == 'mlflow'
+        run: docker build -f infrastructure/${{ matrix.target }}.Dockerfile -t modelforge-scan .
       - run: docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --scanners vuln --severity HIGH,CRITICAL --exit-code 1 modelforge-scan
       - if: failure()
         run: echo "::error::Security verification failed. Review the scanner findings before deploying."

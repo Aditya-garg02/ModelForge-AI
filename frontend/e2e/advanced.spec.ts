@@ -12,9 +12,17 @@ test('quality reports, task confirmation, and guest workspace reset', async ({ p
   await page.getByRole('button', { name: 'Use suggested task' }).click()
   await page.getByRole('button', { name: 'Apply preprocessing template' }).click()
   await page.goto('/workspace/settings')
+  const previousToken = await page.evaluate(() => localStorage.getItem('modelforge-session'))
   await page.getByLabel('Type workspace name to confirm · Guest Workspace').fill('Guest Workspace')
   await page.getByRole('button', { name: 'Permanently reset guest workspace' }).click()
   await expect(page.getByRole('button', { name: 'Start a guest workspace' })).toBeVisible()
+  await page.getByRole('button', { name: 'Start a guest workspace' }).click()
+  await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('modelforge-session'))).not.toBe(previousToken)
+  await page.getByRole('link', { name: 'Overview', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible()
+  await page.goto('/workspace/datasets')
+  await expect(page.getByRole('heading', { name: 'Data quality guidance' })).toBeVisible()
 })
 
 test('landing and workspace forms meet automated accessibility rules', async ({ page }) => {

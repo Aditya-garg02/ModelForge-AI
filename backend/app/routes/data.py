@@ -222,7 +222,9 @@ def quality(version_id: str, target: str | None = None, report: bool = False,
     rate_limit(("quality", space.id), 30)
     version, dataset = get_version(db, version_id, space.id)
     try:
-        result = assess(decode(version.data), target or dataset.target)
+        frame = decode(version.data)
+        default_target = dataset.target if dataset.target in frame else None
+        result = assess(frame, target if target is not None else default_target)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     if report:

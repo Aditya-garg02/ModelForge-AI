@@ -62,7 +62,7 @@ function SessionGate() {
   async function signOut() {
     try { await request('/auth/session', token, json('DELETE')) }
     catch (err) { if (!(err instanceof ApiError) || err.status !== 401) throw err }
-    cache.removeQueries({ queryKey: [token] })
+    cache.clear()
     localStorage.removeItem(key)
     setSkipGuest(true)
     setToken('')

@@ -126,7 +126,8 @@ export function DatasetStudio() {
     </Panel>
     <Panel title="Column profile"><DataTable sortable columns={['Column', 'Type', 'Missing', 'Unique']} rows={data.profile.columns.map((item) =>
       [item.name, asLabel(item.kind), item.missing, item.unique])}/></Panel>
-    <QualityPanel key={data.version_id + data.target} version={data.version_id} target={data.target}/>
+    <QualityPanel key={data.version_id + data.target} version={data.version_id}
+      target={data.profile.columns.some((column) => column.name === data.target) ? data.target : null}/>
     {Boolean(versions.data && versions.data.length > 1) && <Panel title="Compare dataset versions" className="stack">
       <Field label="Compare against version"><select value={compareVersion} onChange={(event) => setCompareVersion(event.target.value)}>
         <option value="">Choose an earlier version</option>{versions.data?.filter((row) => row.version_id !== data.version_id).map((row) =>

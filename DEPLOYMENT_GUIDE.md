@@ -24,7 +24,7 @@ The Portfolio profile runs a static Vite frontend, a single CPU-only FastAPI ser
 5. **Connect the frontend.** Add `VITE_API_URL` in Vercel’s **Settings → Environment Variables**, for the **Production** environment. Use the HTTPS Render hostname followed by `/api`. Redeploy so the variable is included in the build. Keep preview URLs out of the production CORS allowlist unless you intend to authorize them.
 6. **Verify before sharing.** Use the checklist below. Add the observed frontend URL to the README only after the checks pass.
 
-Only the operator can complete provider sign-in, GitHub authorization, app setup, and secret entry. The repository has local commits. Its cloud URL is pending.
+The account owner completes any interactive provider sign-in or Git OAuth confirmation. Connected tools can configure approved services after publication and account access are available. Keep secrets in provider settings. The repository has local commits and its cloud URL is pending.
 
 ## Portfolio acceptance checklist
 
@@ -34,6 +34,30 @@ Only the operator can complete provider sign-in, GitHub authorization, app setup
 - Keep the same browser session. Restart the Render service from its dashboard, wait for health, then reopen the uploaded dataset and saved model and repeat inference. Check the service logs for migration errors.
 - Repeat from a second network. Check authentication throttling and verify the exact allowed frontend origin during real proxy traffic. Watch memory, request latency, database storage, and cold start behavior.
 - Add the verified URL to the README and document the date, observed results, and plan.
+
+## Cost and publication decisions
+
+The requested destination is Aditya-garg02/ModelForge-AI. GitHub authentication has been verified, but publication remains pending explicit approval after the file manifest and scan review. The existing MIT license is recommended for a permissive student portfolio. Confirm the license before public publication.
+
+The refreshed official Render compute reference lists a Free web service with 0.1 CPU and 512 MB. Free web services sleep when inactive. Workers and dedicated scheduled compute require a paid plan. Full MLOps also requires continuously available broker, worker and private tracking resources. These are excluded from the free portfolio proposal. [Render compute plans](https://render.com/docs/compute-plans) · [Free limitations](https://render.com/docs/free)
+
+The proposed portfolio setup uses Vercel Hobby, one Render Free web service and Neon Free PostgreSQL, within their current terms and quotas. Neon lists 1 GB database storage and 100 CU-hours monthly per Free project. Confirm quota and commercial-use requirements in each dashboard before approving creation. Optional S3 storage, paid Redis, continuous workers, cron services and upgraded databases require separate cost approval. [Neon pricing](https://neon.com/pricing) · [Vercel Hobby terms](https://vercel.com/docs/plans/hobby)
+
+No S3 adapter is configured in application code. Database blobs provide durable dataset and artifact storage for the bounded profile. A future object-storage adapter must use private keys, workspace-scoped object names, server-side authorization and database references with retry-safe commit and cleanup behavior.
+
+## Backup, recovery and rollback
+
+Run the backup tool only against the intended Compose project with writes paused for the comparison. It writes a private compressed dump under ignored data/backups. Add --verify-restore to create a new uniquely named database and compare restored dataset, experiment and artifact-byte totals. It never overwrites the live database. Preserve the recovery database for inspection, then remove it only after confirming its name and contents.
+
+```powershell
+python infrastructure/database_backup.py --project modelforge --verify-restore
+```
+
+Store production backups outside the application host with restricted access and encryption, define a retention policy and run periodic recovery drills. Use Neon's supported backup or point-in-time recovery features according to the selected plan. Local dump verification establishes the application schema exercise.
+
+Configure a protected production environment in GitHub before using deploy.yml. Store provider deploy hooks as RENDER_DEPLOY_HOOK and VERCEL_DEPLOY_HOOK environment secrets and set PUBLIC_API_ORIGIN as an environment variable. The manual workflow triggers hooks and polls health. It requires provider-specific deploy-status review and hosted browser acceptance before release is approved.
+
+On a faulty release, select the previous successful deployment in the provider dashboards and redeploy the matching Git commit. Prefer backward-compatible migrations. If a schema change prevents the previous version from running, restore into a new database, validate it, and switch configuration during a maintenance window. Never downgrade or overwrite the live database automatically.
 
 ## Full MLOps with Docker Compose
 
@@ -65,6 +89,10 @@ docker compose -p modelforge-smoke --profile full down
 The normal `docker compose up --build` command starts the lightweight profile without a Redis worker or tracking service. Use separate localhost port overrides when the main and smoke stacks need to run together.
 
 ## Operating boundaries
+
+Automatic retention runs every 3,600 seconds while an API instance is active. Configure MF_AUTOMATIC_RETENTION and MF_RETENTION_INTERVAL_SECONDS. It deletes bounded batches of eligible expired guests, expired sessions, counters and telemetry. Sleeping Free services do not run maintenance. A strict wall-clock schedule requires a separate scheduled process. The manual retention command defaults to a preview.
+
+Request quotas use atomic shared database counters with fixed windows. Configure MF_MAX_ARTIFACT_STORAGE_MB to cap stored model artifacts per workspace. Portfolio runs one API instance with its local training executor. Multiple API instances require the Full broker/worker topology for correct training ownership and recovery.
 
 The Portfolio profile is configured for one API instance. Training checks time and cancellation between estimator calls. The Full worker also has process-level Celery time limits. Application rate limits are local to each API process. Effective client identity behind a provider proxy must be validated using that provider’s supported trusted proxy configuration.
 

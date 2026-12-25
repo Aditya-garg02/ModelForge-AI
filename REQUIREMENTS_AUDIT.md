@@ -1,5 +1,9 @@
 # ModelForge AI requirements audit
 
+## Expanded brief follow-up
+
+The [final completion audit](FINAL_COMPLETION_AUDIT.md) covers the newer 14-phase brief and supersedes pending statements below for shared request limits, account erasure, scheduled retention, categorical SHAP, dataset quality, dataset-version comparison and AutoML mode testing. The historical evidence below remains scoped to the original audit. Fresh outcomes are in [TEST_REPORT.md](TEST_REPORT.md).
+
 December 3, 2026. This audit follows the numbering of the original ModelForge AI brief. **Implemented and verified** requires an observed test, a recorded service check, or inspection of the actual deliverable. **Implemented but unverified** identifies a code path with no direct execution evidence for that condition. **Partial** identifies covered and outstanding subrequirements. **Pending** identifies work or authorization still required. The [test report](TEST_REPORT.md) records reproducible commands and outcomes.
 
 ## 1–6 · Objective, stack, architecture, interface, navigation, dashboard
