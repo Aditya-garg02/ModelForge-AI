@@ -2,6 +2,14 @@
 
 The Portfolio profile runs a static Vite frontend, a single CPU-only FastAPI service, and PostgreSQL. The image trains the reference models during its build and copies the reference records into a new database at startup. User datasets, metrics, and model artifacts reside in the database. The Full MLOps profile adds Redis-backed Celery and a private MLflow tracking server.
 
+## Deployment progress · December 25, 2026
+
+The source is public with MIT at [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI). The modelforge-ai PostgreSQL 17 project exists in Singapore in the connected Neon Free organization, with 0.25 CU minimum and maximum and default idle suspension. Render's My Workspace is selected by the owner. Its Free service creation was blocked by automatic approval review because the request transfers the Neon database credential to Render. Obtain explicit approval to store that credential as MF_DATABASE_URL before retrying. The database URL must remain outside Git, logs and frontend settings.
+
+Vercel's connected aditya-garg02 team uses Hobby. Project creation returned 403 with the message that the connection lacks project-creation permission. No signed-in CLI fallback was available. The signed-in web import page requires the Vercel GitHub application to be installed for the source account. Grant only the intended repository access, then import the existing repository with frontend as its root. Do not create a duplicate source repository from the template-cloning form. No public frontend or API URL has passed hosted acceptance.
+
+The existing Render Blueprint remains available. Direct Docker service creation through the connected tool supports the same backend configuration. During backend-only bootstrap, its own actual RENDER_EXTERNAL_URL can be used as the exact CORS origin in the startup command. Replace that with the assigned frontend origin before browser acceptance. Keep the direct Neon connection for the startup Alembic migration and single API instance. Free-plan creation must omit custom suspension settings, which the Neon account rejects. [Neon plan limits](https://neon.com/docs/introduction/plans) · [Render deploy behavior](https://render.com/docs/deploys)
+
 ## Provider limits checked December 3, 2026
 
 - **Render Free** lists 0.1 CPU, 512 MB RAM, 750 free instance hours per workspace per month, and spin-down after 15 minutes of inactivity. Its local filesystem is ephemeral. The default service hostname supports HTTPS. [Instance types](https://render.com/docs/blueprint-spec) · [Free plan limits](https://render.com/docs/free) · [Web services](https://render.com/docs/web-services)
@@ -24,7 +32,7 @@ The Portfolio profile runs a static Vite frontend, a single CPU-only FastAPI ser
 5. **Connect the frontend.** Add `VITE_API_URL` in Vercel’s **Settings → Environment Variables**, for the **Production** environment. Use the HTTPS Render hostname followed by `/api`. Redeploy so the variable is included in the build. Keep preview URLs out of the production CORS allowlist unless you intend to authorize them.
 6. **Verify before sharing.** Use the checklist below. Add the observed frontend URL to the README only after the checks pass.
 
-The account owner completes any interactive provider sign-in or Git OAuth confirmation. Connected tools can configure approved services after publication and account access are available. Keep secrets in provider settings. The repository has local commits and its cloud URL is pending.
+The account owner completes any interactive provider sign-in or Git OAuth confirmation. Connected tools can configure approved services after account access is available. Keep secrets in provider settings. The repository is public, and the application's live URL remains pending hosted acceptance.
 
 ## Portfolio acceptance checklist
 
@@ -37,7 +45,7 @@ The account owner completes any interactive provider sign-in or Git OAuth confir
 
 ## Cost and publication decisions
 
-The requested destination is Aditya-garg02/ModelForge-AI. GitHub authentication has been verified, but publication remains pending explicit approval after the file manifest and scan review. The existing MIT license is recommended for a permissive student portfolio. Confirm the license before public publication.
+The owner confirmed public publication of Aditya-garg02/ModelForge-AI with MIT and authorized free deployment. Source publication is complete. Current deployment access blockers are recorded above.
 
 The refreshed official Render compute reference lists a Free web service with 0.1 CPU and 512 MB. Free web services sleep when inactive. Workers and dedicated scheduled compute require a paid plan. Full MLOps also requires continuously available broker, worker and private tracking resources. These are excluded from the free portfolio proposal. [Render compute plans](https://render.com/docs/compute-plans) · [Free limitations](https://render.com/docs/free)
 
@@ -94,7 +102,7 @@ Automatic retention runs every 3,600 seconds while an API instance is active. Co
 
 Request quotas use atomic shared database counters with fixed windows. Configure MF_MAX_ARTIFACT_STORAGE_MB to cap stored model artifacts per workspace. Portfolio runs one API instance with its local training executor. Multiple API instances require the Full broker/worker topology for correct training ownership and recovery.
 
-The Portfolio profile is configured for one API instance. Training checks time and cancellation between estimator calls. The Full worker also has process-level Celery time limits. Application rate limits are local to each API process. Effective client identity behind a provider proxy must be validated using that provider’s supported trusted proxy configuration.
+The Portfolio profile is configured for one API instance. Training checks time and cancellation between estimator calls. The Full worker also has process-level Celery time limits. Application rate limits use shared database counters. Effective client identity behind a provider proxy must be validated using that provider’s supported trusted proxy configuration.
 
 A successful online migration requires a Neon role with DDL access. Database-backed demo storage is bounded per workspace. A higher-volume release still needs backups, monitoring for total database usage, rate limiting at a shared edge, durable external model artifacts, and an operator-run retention schedule. The retention command defaults to a preview.
 

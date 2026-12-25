@@ -23,8 +23,8 @@ Architecture, API, contribution, security and changelog documents, GitHub issue 
 ## Evidence and assessments
 
 - **College AI/ML project · Ready for demonstration.** The base estimator catalog, split safety, evaluation, full user workflows and real UI captures have executable evidence.
-- **GitHub portfolio · Ready for owner review.** Documentation, source, tests and publication review are prepared. Public publication and MIT confirmation await explicit approval.
-- **Public demo · Pending hosted acceptance.** The local service profiles have bounded verification. The public source, provider authorizations, HTTPS origins and externally tested URLs remain pending.
+- **GitHub portfolio · Published with MIT.** Documentation, source, tests and publication review are public at the approved GitHub destination.
+- **Public demo · Deployment in progress.** A Neon Free project exists. Render credential-transfer approval and Vercel GitHub application access remain blockers, followed by HTTPS configuration and hosted acceptance.
 - **Engineering quality · Locally verified with operational gaps.** Fifty-eight backend tests, three frontend unit tests and eight browser tests passed. Lint, types, build and migrations passed. Every action/input combination is not exhaustively covered.
 - **ML correctness · Verified for exercised contracts.** Training-fold preprocessing and SMOTE, held-out metrics, serialization, mode comparisons and selected explanation properties have tests. Grouped/temporal evaluation, calibration and cross-environment reproducibility remain domain and test work.
 - **MLOps maturity · Demonstrated locally, partial operational coverage.** Real PostgreSQL, Redis, Celery, tracking, artifact and restart checks passed. Backup restoration and bounded inference load ran. A dedicated worker's global hard limit killed its child, replacement was observed, the stale record failed and a subsequent job completed under the restored normal budget. Independent approvals and notification operations remain pending.
@@ -35,8 +35,10 @@ The complete commands, exit codes, observed failures and results are in [TEST_RE
 
 ## Publication, deployment and costs
 
-The requested GitHub destination is Aditya-garg02/ModelForge-AI. Authentication was verified and the target repository was absent at the read-only check. There is no verified GitHub publication, public frontend or hosted API URL.
+The owner approved publication of [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI) with MIT, and the repository is public. Its initial main commit and visibility were verified. The first hosted Compose smoke job passed. Browser installation failed on the newest Ubuntu runner, so the application job is pinned to Ubuntu 24.04 for revalidation. Security thresholds remain active and reported failures.
+
+The modelforge-ai PostgreSQL 17 project is provisioned in Singapore in the existing Neon Free organization, fixed at 0.25 CU. The owner selected Render's My Workspace. Automatic approval review blocked creating its Free backend because that action transfers the live database credential to Render. Explicit approval for the credential destination is required. Vercel's Hobby team is connected, but project creation returned HTTP 403. No signed-in CLI fallback exists, and the signed-in web import page requires GitHub application installation. No frontend or hosted API URL has been verified. [Current status](PROJECT_STATUS.md)
 
 The Portfolio proposal uses Vercel Hobby, Render Free and Neon Free within their current quotas. Continuous workers, dedicated scheduling, larger databases, private tracking and optional object storage can incur costs and require separate approval. The Render deployment skill was used to verify current provider constraints. [Deployment instructions and rollback](DEPLOYMENT_GUIDE.md)
 
-Public publication requires the owner to review the exact manifest, tests, scan outcomes and known limitations first. [Publication review](PUBLICATION_REVIEW.md)
+The owner reviewed and approved public publication and MIT. Paid resources and billing changes remain outside this authorization. [Publication review](PUBLICATION_REVIEW.md)

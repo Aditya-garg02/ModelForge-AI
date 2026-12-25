@@ -2,6 +2,15 @@
 
 Updated in the follow-up engineering pass. The project includes the working local application, advanced dataset and ML controls, shared security state and cloud configuration. The final completion audit records the current verification and publication gates.
 
+## Publication and deployment update · December 25, 2026
+
+- Published [Aditya-garg02/ModelForge-AI](https://github.com/Aditya-garg02/ModelForge-AI) publicly on main after the owner's explicit approval. The existing MIT license is confirmed and retained.
+- Created the modelforge-ai PostgreSQL 17 project in Singapore in the connected Neon Free organization. Compute is fixed at 0.25 CU with the Free plan's default idle suspension. No paid plan or billing change was made.
+- The owner selected Render's My Workspace. Automatic approval review rejected creation of the Free backend because its payload sends the live Neon database credential to Render. Explicit approval for storing that credential in Render's MF_DATABASE_URL environment variable is required. No ModelForge Render service was created by that attempt.
+- Vercel's connected team is aditya-garg02 on Hobby. Project creation returned HTTP 403 with the message that the connection lacks permission to create the project. No signed-in Vercel CLI fallback exists. The signed-in import page separately requires installation of the GitHub application for the source account. No Vercel project or deployment was created.
+- The first hosted application run passed checks through the frontend build and passed the Compose smoke job. Browser installation failed because ubuntu-latest resolved to Ubuntu 26.04, which Playwright 1.58.2 does not support. The application job is now pinned to Ubuntu 24.04. Hosted verification of this correction follows the push.
+- Hosted security jobs retained their failure thresholds. Frontend, PostgreSQL and Redis image jobs passed. Portfolio, Full, MLflow and the Python advisory job failed. The existing advisory review remains applicable. The public demo has no verified URL, and hosted browser and restart-persistence acceptance remain pending.
+
 ## Core workflow
 
 ModelForge AI lets students and developers move from a dataset to a versioned prediction API in a single workspace. Guests can try four attributed public datasets and fitted reference models. Users can upload CSV, XLSX, or JSON, profile the data, set preprocessing and feature recipes, train and compare estimators, explain predictions, register a fitted version, and run single or batch inference. The platform also provides unsupervised analysis, monitoring and reports, and an interactive Learning Lab.
@@ -37,10 +46,10 @@ Current security scans supersede the earlier clean dependency report. Pillow 13.
 ## Readiness verdicts
 
 1. **College AI/ML project · Ready.** The working application, real model outputs, evaluation checks, learning content and reproducible local instructions support a classroom demonstration and assessment.
-2. **GitHub portfolio · Ready for publication approval.** The source, tests, screenshots, setup and audit documents are in local Git history. The first hosted Actions run follows publication.
-3. **Public demo · Ready for hosted acceptance after approval.** Both local deployment profiles passed. GitHub publication, provider account setup, secret entry, and the browser workflow and persistence check on the hosted service are pending. No live demo URL has been verified. [Deployment guide](DEPLOYMENT_GUIDE.md)
+2. **GitHub portfolio · Published with MIT.** The source, tests, screenshots, setup and audit documents are public. The first hosted checks and runner correction are recorded above.
+3. **Public demo · Deployment in progress with access blockers.** Both local profiles passed and the Neon Free project exists. Render credential-transfer approval and Vercel GitHub application access remain pending, followed by hosted browser and persistence acceptance. No live demo URL has been verified. [Deployment guide](DEPLOYMENT_GUIDE.md)
 4. **Full production · Incomplete.** Hosted acceptance, upstream advisory resolution, independent approval roles, notification delivery, comprehensive load and recovery evidence, external storage at scale and operational response remain gates. [Security review](SECURITY_REVIEW.md)
 
 See the [requirements audit](REQUIREMENTS_AUDIT.md) for the original specification coverage and prioritized remaining work.
 
-The [final completion audit](FINAL_COMPLETION_AUDIT.md) tracks the expanded brief. The named GitHub target is Aditya-garg02/ModelForge-AI. GitHub authentication is available, and the target repository was absent at the read-only check. Publication awaits the explicit approval requested by the brief. The existing MIT license is preserved pending the owner's license confirmation.
+The [final completion audit](FINAL_COMPLETION_AUDIT.md) tracks the expanded brief. GitHub publication and MIT confirmation are complete. Cloud deployment status is recorded above.

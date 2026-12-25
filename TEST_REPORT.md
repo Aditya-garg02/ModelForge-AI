@@ -1,5 +1,13 @@
 # ModelForge AI test report
 
+## Publication follow-up · December 25, 2026
+
+The owner approved public publication with MIT and free deployment. The public GitHub repository and initial main commit were verified. The first [application workflow](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51758176767) passed the Compose smoke job and passed application checks through the frontend build. Browser installation failed because ubuntu-latest selected Ubuntu 26.04, unsupported by Playwright 1.58.2. The application job is pinned to Ubuntu 24.04 for hosted revalidation. The [security workflow](https://github.com/Aditya-garg02/ModelForge-AI/actions/runs/51758176760) passed the frontend, PostgreSQL and Redis image jobs and failed the Portfolio, Full, MLflow and Python advisory jobs at retained thresholds.
+
+Local revalidation passed 58 Python tests in 42.96 seconds, Ruff, frontend lint, TypeScript, three Vitest tests and the production build. The build retains the documented lazy Plotly chunk warning. Python emitted the upstream Starlette/httpx deprecation warning and a Windows physical-core discovery warning, with logical-core fallback. Browser-suite completion is recorded after the run.
+
+Neon Free provisioning succeeded for PostgreSQL 17 in Singapore at a fixed 0.25 CU. An initial request explicitly setting the default suspension interval was rejected by the Free account, and creation succeeded when that field was omitted. Render Free service creation was rejected by automatic approval review because its payload transfers the live Neon credential to Render. No backend was created. Vercel project creation returned 403 with no permission to create the project. No authenticated CLI fallback exists. The signed-in web import page requires GitHub application installation. No frontend deployment, hosted browser acceptance, hosted persistence check or public app URL exists. [Current status](PROJECT_STATUS.md)
+
 ## Follow-up engineering verification
 
 This section records the expanded brief and supersedes the earlier dependency and image-scan conclusions below. Tests use isolated public or synthetic fixtures and separate audit Compose projects.
@@ -25,7 +33,7 @@ This section records the expanded brief and supersedes the earlier dependency an
 
 The guest-reset browser test now resumes a fresh session, verifies a new token and uses its overview and dataset library. Logout clears cached authentication as well as workspace queries. Its first expanded assertion expected an automatic navigation to Overview. The application preserves the current Settings route, so the test now follows the actual navigation control. The final browser run passed eight tests in 1.7 minutes.
 
-Hosted Actions, public URLs, provider restart acceptance and provider backup automation remain unverified.
+The publication follow-up above records the first hosted Actions results. Public application URLs, provider restart acceptance and provider backup automation remain unverified.
 
 Executed December 3, 2026 on Windows with Python 3.12.10, Node 24.21.0, local Chrome, Docker Engine 29.9.3 and Docker Compose 5.7.0 with Linux containers. The browser used a separate SQLite database per run and actual application APIs. Docker used isolated projects and disposable credentials. All data came from bundled public datasets or generated test samples.
 
